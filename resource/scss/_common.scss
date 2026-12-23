@@ -1,0 +1,39 @@
+@charset 'UTF-8';
+@use 'index' as *;
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: $bg-page;
+  color: $text-primary;
+  font-family: $font-family;
+  @include type(body, 400, 1.6);
+  word-break: keep-all;
+  -webkit-font-smoothing: antialiased;
+}
+
+.sr-only {
+  @include sr-only;
+}
+
+// 본문 바로가기
+.skip-link {
+  position: absolute;
+  top: sp(2);
+  left: sp(2);
+  z-index: $z-skip;
+  padding: sp(2) sp(4);
+  border-radius: $radius-md;
+  background: $color-gray-900;
+  color: $text-inverse;
+  @include type(caption, 600);
+  transform: translateY(-200%);
+
+  &:focus {
+    transform: none;
+  }
+}
+
+a {
+  @include focus-ring;
+}

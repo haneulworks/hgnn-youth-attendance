@@ -1,0 +1,18 @@
+{
+  "liveSassCompile.settings.formats": [
+    {
+      "format": "expanded",
+      "extensionName": ".css",
+      "savePath": "/resource/css"
+    }
+  ],
+  "liveSassCompile.settings.generateMap": false,
+  "liveSassCompile.settings.autoprefix": "defaults",
+  "liveSassCompile.settings.includeItems": [
+    "/resource/scss/style.scss"
+  ],
+  "liveSassCompile.settings.partialsList": [
+    "/resource/scss/_*.scss"
+  ],
+  "liveSassCompile.settings.watchOnLaunch": true
+}

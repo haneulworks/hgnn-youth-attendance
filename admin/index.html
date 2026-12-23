@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f3f6f9">
+<title>청소년부 출석 관리</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-gov-dynamic-subset.min.css">
+<link rel="stylesheet" href="../resource/css/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">본문 바로가기</a>
+
+<div class="att-admin">
+  <header class="att-admin__head">
+    <div class="att-admin__head-text">
+      <p class="att-admin__brand">향기나는교회 청소년부</p>
+      <h1 class="att-admin__title">청소년부 출석 관리</h1>
+      <p class="att-admin__date" id="today"></p>
+    </div>
+    <button class="att-text-btn att-admin__logout" id="btn-logout" type="button" hidden>로그아웃</button>
+  </header>
+
+  <main class="att-admin__main" id="main">
+    <!-- 준비 중 -->
+    <section class="att-card att-notice att-admin__narrow" id="view-loading" aria-labelledby="loading-title">
+      <span class="att-notice__mark" aria-hidden="true"></span>
+      <h2 class="att-notice__title" id="loading-title" role="status">관리자 화면을 준비하고 있어요.</h2>
+    </section>
+
+    <!-- A05 로그인 -->
+    <section class="att-card att-admin__narrow" id="view-login" aria-labelledby="login-title" hidden>
+      <h2 class="att-card__title" id="login-title" tabindex="-1">관리자 로그인</h2>
+      <p class="att-card__desc">출석 관리자 계정으로 로그인해 주세요.</p>
+
+      <form class="att-admin__form" id="form-login" novalidate>
+        <div class="att-alert att-alert--error att-admin__alert" id="login-error" role="status" aria-live="polite"></div>
+
+        <div class="att-field">
+          <label class="att-field__label" for="login-email">이메일</label>
+          <input class="att-field__input" id="login-email" name="email" type="email"
+            autocomplete="username" autocapitalize="off" spellcheck="false" inputmode="email"
+            aria-describedby="login-error" required>
+        </div>
+
+        <div class="att-field">
+          <label class="att-field__label" for="login-password">비밀번호</label>
+          <div class="att-field__control">
+            <input class="att-field__input att-field__input--with-action" id="login-password" name="password"
+              type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false"
+              aria-describedby="login-error" required>
+            <button class="att-text-btn att-field__action" type="button" data-secret-toggle
+              aria-controls="login-password" aria-pressed="false">보기</button>
+          </div>
+        </div>
+
+        <button class="att-btn att-btn--primary att-btn--block att-admin__submit" id="btn-login" type="submit">로그인</button>
+      </form>
+    </section>
+
+    <!-- 로그인 후 -->
+    <div id="view-app" hidden>
+      <nav class="att-tabs" aria-label="관리자 메뉴">
+        <ul class="att-tabs__list">
+          <li><a class="att-tabs__item" href="#today" data-tab="today" aria-current="page">오늘의 출석</a></li>
+          <li><a class="att-tabs__item" href="#students" data-tab="students">학생 관리</a></li>
+          <li><a class="att-tabs__item" href="#settings" data-tab="settings">출석 설정</a></li>
+        </ul>
+      </nav>
+
+      <!-- A06 오늘의 출석 -->
+      <section class="att-admin__panel" id="panel-today" data-panel="today" aria-labelledby="today-title">
+        <h2 class="sr-only" id="today-title" tabindex="-1">오늘의 출석</h2>
+
+        <div class="att-alert att-alert--info" id="today-msg" role="status" aria-live="polite"></div>
+
+        <!-- 마감하지 않은 지난 날짜 -->
+        <div class="att-alert att-alert--info" id="unclosed" hidden>
+          <div class="att-admin__unclosed">
+            <p class="att-admin__unclosed-title">마감하지 않은 날짜가 있어요.</p>
+            <p>날짜를 눌러 명단을 확인하고 마감해 주세요. 예배가 없던 날이면 마감하지 말고 다른 선생님과 먼저 확인해 주세요.</p>
+            <ul class="att-admin__dates" id="unclosed-dates"></ul>
+          </div>
+        </div>
+
+        <!-- QR 화면 (오늘만) -->
+        <section class="att-card" id="today-qr" aria-labelledby="today-qr-title" hidden>
+          <div class="att-admin__card-head">
+            <div class="att-admin__card-text">
+              <h3 class="att-card__title" id="today-qr-title">QR 화면</h3>
+              <p class="att-admin__sub"><span class="att-badge" id="tablet-state"></span></p>
+            </div>
+            <button class="att-btn att-btn--primary" id="btn-qr-open" type="button">이 기기에서 QR 띄우기</button>
+          </div>
+          <p class="att-admin__note">QR은 한 기기에서만 띄울 수 있어요. 최근 2분 안에 QR 화면이 응답했으면 켜짐으로 보여요.</p>
+        </section>
+
+        <!-- 날짜·상태·숫자 -->
+        <section class="att-card" aria-labelledby="today-day-title">
+          <div class="att-admin__card-head">
+            <div class="att-admin__card-text">
+              <h3 class="att-card__title" id="today-day-title"></h3>
+              <p class="att-admin__sub" id="today-session">
+                <span class="att-badge" id="today-state"></span>
+                <span class="att-admin__time" id="today-time"></span>
+              </p>
+            </div>
+            <div class="att-admin__date-pick">
+              <div class="att-field att-field--inline att-admin__date-field">
+                <label class="att-field__label" for="today-date">날짜</label>
+                <input class="att-field__input" id="today-date" type="date">
+              </div>
+              <div class="att-admin__date-btns">
+                <button class="att-text-btn" id="btn-today-reset" type="button">오늘로</button>
+                <button class="att-text-btn" id="btn-today-reload" type="button">다시 불러오기</button>
+              </div>
+            </div>
+          </div>
+
+          <p class="att-admin__empty" id="today-empty" hidden></p>
+
+          <div id="today-body" hidden>
+            <dl class="att-stats att-admin__stats">
+              <div class="att-stat"><dt class="att-stat__label">출석</dt><dd class="att-stat__value"><span id="stat-present">0</span><span class="att-stat__unit">명</span></dd></div>
+              <div class="att-stat"><dt class="att-stat__label">미확인</dt><dd class="att-stat__value"><span id="stat-none">0</span><span class="att-stat__unit">명</span></dd></div>
+              <div class="att-stat"><dt class="att-stat__label">결석</dt><dd class="att-stat__value"><span id="stat-absent">0</span><span class="att-stat__unit">명</span></dd></div>
+              <div class="att-stat"><dt class="att-stat__label">전체</dt><dd class="att-stat__value"><span id="stat-total">0</span><span class="att-stat__unit">명</span></dd></div>
+            </dl>
+
+            <div class="att-admin__tools" id="today-tools"></div>
+
+            <div class="att-admin__backup" id="today-backup" hidden>
+              <div class="att-switch">
+                <input class="att-switch__input" type="checkbox" role="switch" id="backup-on" aria-describedby="backup-on-desc">
+                <label class="att-switch__label" for="backup-on">
+                  <span class="att-switch__text">오늘 예비 QR 사용</span>
+                  <span class="att-switch__track" aria-hidden="true"></span>
+                </label>
+                <p class="att-switch__desc" id="backup-on-desc">QR 화면을 띄울 수 없을 때 켜요. 켜면 인쇄한 예비 QR로도 오늘 출석할 수 있어요.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 명단 -->
+        <section class="att-card" id="today-list-card" aria-labelledby="today-list-title" hidden>
+          <h3 class="att-card__title" id="today-list-title">명단</h3>
+          <table class="att-table att-admin__table">
+            <caption>출석 명단</caption>
+            <thead>
+              <tr><th scope="col">이름</th><th scope="col">상태</th><th scope="col">출석 시각</th><th scope="col"><span class="sr-only">정정</span></th></tr>
+            </thead>
+            <tbody id="today-rows"></tbody>
+          </table>
+        </section>
+      </section>
+
+      <!-- A07 학생 관리 -->
+      <section class="att-admin__panel" id="panel-students" data-panel="students" aria-labelledby="students-title" hidden>
+        <h2 class="sr-only" id="students-title" tabindex="-1">학생 관리</h2>
+
+        <div class="att-alert att-alert--info" id="students-msg" role="status" aria-live="polite"></div>
+
+        <section class="att-card" aria-labelledby="add-title">
+          <h3 class="att-card__title" id="add-title">학생 등록</h3>
+          <p class="att-card__desc">등록한 학생은 출석 설정의 초기 비밀번호로 처음 출석해요.</p>
+
+          <form class="att-admin__form" id="form-add" novalidate>
+            <div class="att-alert att-alert--error att-admin__alert" id="add-error" role="status" aria-live="polite"></div>
+
+            <div class="att-field">
+              <label class="att-field__label" for="add-name">이름</label>
+              <input class="att-field__input" id="add-name" name="name" type="text" maxlength="20"
+                autocomplete="off" spellcheck="false" aria-describedby="add-name-caption add-error" required>
+              <p class="att-field__caption" id="add-name-caption">같은 이름이 있으면 이름 뒤에 A, B를 붙여 주세요.</p>
+            </div>
+
+            <div class="att-checkbox">
+              <input class="att-checkbox__input" type="checkbox" id="add-confirm" aria-describedby="add-error">
+              <label class="att-checkbox__label" for="add-confirm">참여 의사를 확인했어요</label>
+            </div>
+
+            <div class="att-admin__actions">
+              <button class="att-btn att-btn--primary" id="btn-add" type="submit">등록하기</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="att-card" aria-labelledby="list-title">
+          <div class="att-admin__card-head">
+            <h3 class="att-card__title" id="list-title">학생 목록 <span class="att-admin__count" id="students-count"></span></h3>
+            <div class="att-field att-field--inline att-admin__search">
+              <label class="att-field__label" for="students-search">이름 검색</label>
+              <input class="att-field__input" id="students-search" type="search" maxlength="20" autocomplete="off" spellcheck="false">
+            </div>
+          </div>
+          <table class="att-table att-admin__table att-table--actions-below">
+            <caption>학생 목록</caption>
+            <thead>
+              <tr><th scope="col">이름</th><th scope="col">상태</th><th scope="col"><span class="sr-only">관리</span></th></tr>
+            </thead>
+            <tbody id="students-rows"></tbody>
+          </table>
+        </section>
+      </section>
+
+      <!-- A08 출석 설정 -->
+      <section class="att-admin__panel" id="panel-settings" data-panel="settings" aria-labelledby="settings-title" hidden>
+        <h2 class="sr-only" id="settings-title" tabindex="-1">출석 설정</h2>
+
+        <div class="att-alert att-alert--info" id="settings-msg" role="status" aria-live="polite"></div>
+
+        <!-- 예배·출석 시간 -->
+        <section class="att-card" aria-labelledby="time-title">
+          <h3 class="att-card__title" id="time-title">예배와 출석 시간</h3>
+          <p class="att-card__desc">다음 예배부터 적용돼요. 오늘만 바꾸려면 '오늘의 출석'에서 바꿔요.</p>
+
+          <form class="att-admin__form" id="form-time" novalidate>
+            <div class="att-alert att-alert--error att-admin__alert" id="time-error" role="status" aria-live="polite"></div>
+
+            <div class="att-field-row">
+              <div class="att-field">
+                <label class="att-field__label" for="set-weekday">예배 요일</label>
+                <select class="att-field__input" id="set-weekday">
+                  <option value="0">일요일</option>
+                  <option value="1">월요일</option>
+                  <option value="2">화요일</option>
+                  <option value="3">수요일</option>
+                  <option value="4">목요일</option>
+                  <option value="5">금요일</option>
+                  <option value="6">토요일</option>
+                </select>
+              </div>
+              <div class="att-field">
+                <label class="att-field__label" for="set-service">예배 시각</label>
+                <input class="att-field__input" id="set-service" type="time" required>
+              </div>
+            </div>
+
+            <div class="att-field-row">
+              <div class="att-field">
+                <label class="att-field__label" for="set-open">출석 시작</label>
+                <input class="att-field__input" id="set-open" type="time" aria-describedby="time-error" required>
+              </div>
+              <div class="att-field">
+                <label class="att-field__label" for="set-close">출석 종료</label>
+                <input class="att-field__input" id="set-close" type="time" aria-describedby="time-error" required>
+              </div>
+            </div>
+
+            <div class="att-field">
+              <label class="att-field__label" for="set-absent">장기 결석 기준</label>
+              <input class="att-field__input" id="set-absent" type="number" min="1" max="12" step="1"
+                inputmode="numeric" aria-describedby="set-absent-caption time-error" required>
+              <p class="att-field__caption" id="set-absent-caption">예: 2 → 2주 연속 빠지면 장기 결석으로 표시해요. (1~12주)</p>
+            </div>
+
+            <div class="att-admin__actions">
+              <button class="att-btn att-btn--primary" id="btn-time" type="submit">저장하기</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- 공통 초기 비밀번호 -->
+        <section class="att-card" aria-labelledby="pin-title">
+          <h3 class="att-card__title" id="pin-title">초기 비밀번호</h3>
+          <p class="att-card__desc">학생을 등록하거나 비밀번호를 초기화하면 이 비밀번호로 정해져요.</p>
+
+          <form class="att-admin__form" id="form-pin" novalidate>
+            <div class="att-alert att-alert--error att-admin__alert" id="pin-error" role="status" aria-live="polite"></div>
+
+            <div class="att-field">
+              <label class="att-field__label" for="set-pin">초기 비밀번호</label>
+              <div class="att-field__control">
+                <input class="att-field__input att-field__input--pin att-field__input--with-action" id="set-pin"
+                  type="password" maxlength="6" inputmode="numeric" autocomplete="off" spellcheck="false"
+                  aria-describedby="set-pin-caption pin-error" required>
+                <button class="att-text-btn att-field__action" type="button" data-secret-toggle
+                  aria-controls="set-pin" aria-pressed="false">보기</button>
+              </div>
+              <p class="att-field__caption" id="set-pin-caption">초기 비밀번호를 바꾸면 새로 등록하거나 초기화한 학생부터 적용돼요.</p>
+            </div>
+
+            <div class="att-admin__actions">
+              <button class="att-btn att-btn--primary" id="btn-pin" type="submit">저장하기</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- 기능 노출 -->
+        <section class="att-card" aria-labelledby="feature-title">
+          <h3 class="att-card__title" id="feature-title">추가 기능</h3>
+          <p class="att-card__desc">누르면 바로 저장돼요. 지금은 모두 준비 중이에요.</p>
+
+          <div class="att-admin__switches">
+            <div class="att-switch">
+              <input class="att-switch__input" type="checkbox" role="switch" id="feature-student-status" data-feature="feature_student_status" aria-describedby="feature-student-status-desc">
+              <label class="att-switch__label" for="feature-student-status">
+                <span class="att-switch__text" data-name="학생 출석 현황">학생 출석 현황 <span class="att-badge att-admin__soon">준비 중</span></span>
+                <span class="att-switch__track" aria-hidden="true"></span>
+              </label>
+              <p class="att-switch__desc" id="feature-student-status-desc">출석을 마친 학생이 내 출석 기록을 볼 수 있어요.</p>
+            </div>
+            <div class="att-switch">
+              <input class="att-switch__input" type="checkbox" role="switch" id="feature-rank" data-feature="feature_rank" aria-describedby="feature-rank-desc">
+              <label class="att-switch__label" for="feature-rank">
+                <span class="att-switch__text" data-name="출석 순위">출석 순위 <span class="att-badge att-admin__soon">준비 중</span></span>
+                <span class="att-switch__track" aria-hidden="true"></span>
+              </label>
+              <p class="att-switch__desc" id="feature-rank-desc">출석을 많이 한 순서를 보여 줘요. '학생 출석 현황'도 켜야 보여요.</p>
+            </div>
+            <div class="att-switch">
+              <input class="att-switch__input" type="checkbox" role="switch" id="feature-admin-stats" data-feature="feature_admin_stats" aria-describedby="feature-admin-stats-desc">
+              <label class="att-switch__label" for="feature-admin-stats">
+                <span class="att-switch__text" data-name="출석 통계">출석 통계 <span class="att-badge att-admin__soon">준비 중</span></span>
+                <span class="att-switch__track" aria-hidden="true"></span>
+              </label>
+              <p class="att-switch__desc" id="feature-admin-stats-desc">관리자 화면에서 주별 출석과 학생별 기록을 봐요.</p>
+            </div>
+            <div class="att-switch">
+              <input class="att-switch__input" type="checkbox" role="switch" id="feature-groups" data-feature="feature_groups" aria-describedby="feature-groups-desc">
+              <label class="att-switch__label" for="feature-groups">
+                <span class="att-switch__text" data-name="그룹">그룹 <span class="att-badge att-admin__soon">준비 중</span></span>
+                <span class="att-switch__track" aria-hidden="true"></span>
+              </label>
+              <p class="att-switch__desc" id="feature-groups-desc">학생을 반이나 조로 나누고, 그룹별 출석을 봐요.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 특정일 -->
+        <section class="att-card" aria-labelledby="special-title">
+          <h3 class="att-card__title" id="special-title">특정일</h3>
+          <p class="att-card__desc">출석을 쉬는 날이나 시간이 다른 날을 정해요. 예배 요일이 아니어도 돼요.</p>
+
+          <form class="att-admin__form" id="form-special" novalidate>
+            <div class="att-alert att-alert--error att-admin__alert" id="special-error" role="status" aria-live="polite"></div>
+
+            <div class="att-field">
+              <label class="att-field__label" for="special-date">날짜</label>
+              <input class="att-field__input" id="special-date" type="date" aria-describedby="special-error" required>
+            </div>
+
+            <div class="att-checkbox">
+              <input class="att-checkbox__input" type="checkbox" id="special-rest">
+              <label class="att-checkbox__label" for="special-rest">이날은 출석을 쉬어요</label>
+            </div>
+
+            <div class="att-field-row att-admin__special-times" id="special-times">
+              <div class="att-field">
+                <label class="att-field__label" for="special-open">출석 시작</label>
+                <input class="att-field__input" id="special-open" type="time" aria-describedby="special-error">
+              </div>
+              <div class="att-field">
+                <label class="att-field__label" for="special-close">출석 종료</label>
+                <input class="att-field__input" id="special-close" type="time" aria-describedby="special-error">
+              </div>
+            </div>
+
+            <div class="att-admin__actions">
+              <button class="att-btn att-btn--primary" id="btn-special" type="submit">저장하기</button>
+            </div>
+          </form>
+
+          <table class="att-table att-admin__table att-admin__special">
+            <caption>저장한 특정일 (오늘 이후)</caption>
+            <thead>
+              <tr><th scope="col">날짜</th><th scope="col">내용</th><th scope="col"><span class="sr-only">삭제</span></th></tr>
+            </thead>
+            <tbody id="special-rows"></tbody>
+          </table>
+        </section>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- 확인창: 문구는 JS 가 textContent 로 채움 -->
+<dialog class="att-dialog" id="dialog-confirm" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
+  <form method="dialog">
+    <h2 class="att-dialog__title" id="confirm-title"></h2>
+    <p class="att-dialog__desc" id="confirm-desc"></p>
+    <div class="att-dialog__actions">
+      <button class="att-btn att-btn--secondary" type="submit" value="cancel">취소</button>
+      <button class="att-btn att-btn--primary" id="confirm-ok" type="submit" value="confirm"></button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 종료 시각 바꾸기 (오늘만) -->
+<dialog class="att-dialog" id="dialog-extend" aria-labelledby="extend-title" aria-describedby="extend-desc">
+  <form id="form-extend" novalidate>
+    <h2 class="att-dialog__title" id="extend-title">오늘 종료 시각 바꾸기</h2>
+    <p class="att-dialog__desc" id="extend-desc"></p>
+    <div class="att-dialog__body">
+      <div class="att-alert att-alert--error att-admin__alert" id="extend-error" role="status" aria-live="polite"></div>
+      <div class="att-field">
+        <label class="att-field__label" for="extend-time">새 종료 시각</label>
+        <input class="att-field__input" id="extend-time" type="time" aria-describedby="extend-error" required autofocus>
+      </div>
+    </div>
+    <div class="att-dialog__actions">
+      <button class="att-btn att-btn--secondary" type="button" data-dialog-cancel>취소</button>
+      <button class="att-btn att-btn--primary" id="btn-extend" type="submit">바꾸기</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 학생 정보 수정 -->
+<dialog class="att-dialog" id="dialog-edit" aria-labelledby="edit-title">
+  <form id="form-edit" novalidate>
+    <h2 class="att-dialog__title" id="edit-title">학생 정보 수정</h2>
+    <div class="att-dialog__body">
+      <div class="att-alert att-alert--error att-admin__alert" id="edit-error" role="status" aria-live="polite"></div>
+      <div class="att-field">
+        <label class="att-field__label" for="edit-name">이름</label>
+        <input class="att-field__input" id="edit-name" type="text" maxlength="20" autocomplete="off" spellcheck="false"
+          aria-describedby="edit-error" required autofocus>
+      </div>
+      <div class="att-switch att-admin__dialog-switch">
+        <input class="att-switch__input" type="checkbox" role="switch" id="edit-active" aria-describedby="edit-active-desc">
+        <label class="att-switch__label" for="edit-active">
+          <span class="att-switch__text">활동 중</span>
+          <span class="att-switch__track" aria-hidden="true"></span>
+        </label>
+        <p class="att-switch__desc" id="edit-active-desc">끄면 쉬는 중이 되어 출석할 수 없어요. 출석 기록은 남아요.</p>
+      </div>
+    </div>
+    <div class="att-dialog__actions">
+      <button class="att-btn att-btn--secondary" type="button" data-dialog-cancel>취소</button>
+      <button class="att-btn att-btn--primary" id="btn-edit" type="submit">저장하기</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 예비 QR (인쇄용). 닫으면 QR 을 지움 -->
+<dialog class="att-dialog att-admin__qr-dialog" id="dialog-backup" aria-labelledby="backup-title" aria-describedby="backup-desc">
+  <h2 class="att-dialog__title" id="backup-title">예비 QR</h2>
+  <p class="att-dialog__desc att-admin__no-print" id="backup-desc">인쇄해서 두었다가, 오늘의 출석에서 예비 QR 사용을 켠 날에만 쓸 수 있어요.</p>
+  <div class="att-dialog__body">
+    <div class="att-alert att-alert--error att-admin__alert" id="backup-error" role="status" aria-live="polite"></div>
+    <div class="att-admin__qr" id="backup-qr-box" hidden>
+      <svg class="att-admin__qr-svg" id="backup-qr-svg" role="img" aria-label="예비 출석 QR 코드" focusable="false"></svg>
+    </div>
+  </div>
+  <div class="att-dialog__actions att-admin__no-print">
+    <button class="att-btn att-btn--secondary" type="button" data-dialog-cancel>닫기</button>
+    <button class="att-btn att-btn--danger" id="btn-backup-renew" type="button">새로 만들기</button>
+    <button class="att-btn att-btn--primary" id="btn-backup-print" type="button">인쇄하기</button>
+  </div>
+</dialog>
+
+<script src="../resource/js/config.js"></script>
+<script src="../resource/js/api.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js" integrity="sha384-e9EFD6BGC90bkW9aDV5xbbBfzwN7G8YImHao2lfLVKV/hPB0E0go+H3I64h7oHtA" crossorigin="anonymous"></script>
+<script src="../resource/js/admin.js"></script>
+</body>
+</html>

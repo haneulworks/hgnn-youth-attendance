@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f3f6f9">
+<title>청소년부 출석</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-gov-dynamic-subset.min.css">
+<link rel="stylesheet" href="resource/css/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">본문 바로가기</a>
+
+<div class="att-page">
+  <header class="att-head">
+    <p class="att-head__brand">향기나는교회 청소년부</p>
+    <h1 class="att-head__title">오늘 출석</h1>
+    <p class="att-head__date" id="today"></p>
+  </header>
+
+  <main class="att-page__main" id="main">
+    <!-- 준비 중 -->
+    <section class="att-card att-notice" id="view-loading" aria-labelledby="loading-title">
+      <span class="att-notice__mark" aria-hidden="true"></span>
+      <h2 class="att-notice__title" id="loading-title" role="status">출석 화면을 준비하고 있어요.</h2>
+    </section>
+
+    <!-- 입력창 없이 안내만 (QR 없음, 시간 아님, 시간 지남 등) -->
+    <section class="att-card att-notice" id="view-notice" aria-labelledby="notice-title" hidden>
+      <span class="att-notice__mark" aria-hidden="true"></span>
+      <div role="status">
+        <h2 class="att-notice__title" id="notice-title"></h2>
+        <p class="att-notice__desc" id="notice-desc"></p>
+      </div>
+    </section>
+
+    <!-- 출석 입력 -->
+    <section class="att-card" id="view-form" aria-labelledby="form-title" hidden>
+      <h2 class="sr-only" id="form-title">이름과 비밀번호를 입력해 주세요</h2>
+      <p class="att-card__desc">처음 출석한다면 비밀번호 칸에 선생님께 받은 숫자 6자리를 넣어요.</p>
+
+      <form class="att-form" id="form-check-in" novalidate>
+        <div class="att-alert att-alert--error att-form__alert" id="form-error" role="status" aria-live="polite"></div>
+
+        <div class="att-field">
+          <label class="att-field__label" for="input-name">이름</label>
+          <input class="att-field__input" id="input-name" name="name" type="text"
+            autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20"
+            enterkeyhint="next" aria-describedby="form-error" required>
+        </div>
+
+        <div class="att-field">
+          <label class="att-field__label" for="input-pin">비밀번호</label>
+          <div class="att-field__control">
+            <input class="att-field__input att-field__input--pin att-field__input--with-action" id="input-pin" name="pin"
+              type="password" maxlength="20" autocapitalize="off" autocorrect="off" spellcheck="false"
+              autocomplete="off" enterkeyhint="done" aria-describedby="pin-caption form-error" required>
+            <button class="att-text-btn att-field__action" id="btn-pin-toggle" type="button"
+              aria-controls="input-pin" aria-pressed="false">보기</button>
+          </div>
+          <p class="att-field__caption" id="pin-caption">비밀번호를 바꿨다면 바꾼 비밀번호를 넣어요.</p>
+        </div>
+
+        <button class="att-btn att-btn--primary att-btn--block att-form__submit" id="btn-check-in" type="submit">출석하기</button>
+      </form>
+    </section>
+
+    <p class="att-page__foot" data-foot="form" hidden>비밀번호를 잊었다면 선생님께 말씀해 주세요.</p>
+
+    <!-- 비밀번호 변경 (처음 출석: 바꿔야 출석이 저장됨. 건너뛰기 없음) -->
+    <section class="att-card" id="view-pin" aria-labelledby="pin-title" hidden>
+      <h2 class="att-card__title" id="pin-title" tabindex="-1">새 비밀번호를 만들어 주세요</h2>
+      <p class="att-alert att-alert--info att-pin__info">비밀번호를 바꾸면 출석이 완료돼요.</p>
+
+      <form class="att-form" id="form-pin" novalidate>
+        <div class="att-alert att-alert--error att-form__alert" id="pin-error" role="status" aria-live="polite"></div>
+
+        <div class="att-field">
+          <label class="att-field__label" for="input-new-pin">새 비밀번호</label>
+          <div class="att-field__control">
+            <input class="att-field__input att-field__input--pin att-field__input--with-action" id="input-new-pin" name="new-pin"
+              type="password" maxlength="20" autocapitalize="off" autocorrect="off" spellcheck="false"
+              autocomplete="new-password" enterkeyhint="next" aria-describedby="pin-rules pin-error" required>
+            <button class="att-text-btn att-field__action" type="button" data-pin-toggle
+              aria-controls="input-new-pin" aria-pressed="false">보기</button>
+          </div>
+          <ul class="att-field__rules" id="pin-rules">
+            <li data-rule="length">6자 이상 20자 이하<span class="sr-only">, 아직이에요</span></li>
+            <li data-rule="mix">영문, 숫자, 특수문자(예: ! @ # $)를 하나씩 넣기<span class="sr-only">, 아직이에요</span></li>
+            <li data-rule="chars">띄어쓰기와 한글은 사용할 수 없어요<span class="sr-only">, 아직이에요</span></li>
+            <li>이름이나 생일처럼 친구가 알 수 있는 내용은 피해 주세요</li>
+          </ul>
+        </div>
+
+        <div class="att-field">
+          <label class="att-field__label" for="input-new-pin-confirm">새 비밀번호 확인</label>
+          <div class="att-field__control">
+            <input class="att-field__input att-field__input--pin att-field__input--with-action" id="input-new-pin-confirm" name="new-pin-confirm"
+              type="password" maxlength="20" autocapitalize="off" autocorrect="off" spellcheck="false"
+              autocomplete="new-password" enterkeyhint="done" aria-describedby="pin-confirm-caption pin-error" required>
+            <button class="att-text-btn att-field__action" type="button" data-pin-toggle
+              aria-controls="input-new-pin-confirm" aria-pressed="false">보기</button>
+          </div>
+          <p class="att-field__caption" id="pin-confirm-caption">같은 비밀번호를 한 번 더 넣어요.</p>
+        </div>
+
+        <button class="att-btn att-btn--primary att-btn--block att-form__submit" id="btn-pin" type="submit">비밀번호 바꾸고 출석하기</button>
+      </form>
+    </section>
+
+    <p class="att-page__foot" data-foot="pin" hidden>다음 출석부터는 새 비밀번호를 넣어요.</p>
+
+    <!-- 출석 완료 -->
+    <section class="att-card att-done" id="view-done" aria-labelledby="done-name" hidden>
+      <div class="att-check" aria-hidden="true">
+        <svg class="att-check__icon" viewBox="0 0 24 24" focusable="false">
+          <path class="att-check__path" d="M5 12.5l4.5 4.5L19 7.5" pathLength="1"/>
+        </svg>
+      </div>
+      <h2 class="att-done__name" id="done-name" tabindex="-1"></h2>
+      <div role="status">
+        <p class="att-done__title" id="done-title" tabindex="-1"></p>
+        <p class="att-done__desc" id="done-desc"></p>
+        <p class="att-done__time" id="done-time" hidden></p>
+      </div>
+      <div class="att-done__actions" id="done-actions" hidden></div>
+    </section>
+  </main>
+</div>
+
+<script src="resource/js/config.js"></script>
+<script src="resource/js/api.js"></script>
+<script src="resource/js/student.js"></script>
+</body>
+</html>

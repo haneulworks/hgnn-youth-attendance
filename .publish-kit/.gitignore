@@ -1,0 +1,24 @@
+# IDE
+.vscode/
+
+# Publish Kit (로컬 작업 도구인 경우)
+.publish-kit/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Supabase
+supabase/.temp/
+supabase/.branches/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

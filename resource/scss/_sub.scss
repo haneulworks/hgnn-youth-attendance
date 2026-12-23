@@ -1,0 +1,514 @@
+@charset 'UTF-8';
+@use 'index' as *;
+
+// =========================================================
+// 태블릿 화면 (qr.html)
+// QR을 가장 크게, 상태와 출석 시간은 멀리서도 읽히는 글자
+// - 기본: 위 머리 / 가운데 QR / 아래 상태·시간 (세로)
+// - bp-lg 이상이고 QR이 보일 때(.is-qr): 왼쪽 QR / 오른쪽 머리·상태·시간 (가로)
+// - QR 크기는 화면 짧은 쪽 기준이라 가로·세로 모두 화면 안에 들어감
+// =========================================================
+.att-tablet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: sp(8);
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: sp(8) sp(5);
+  text-align: center;
+
+  @include from($bp-tablet) {
+    padding: sp(10);
+  }
+
+  @include from($bp-pc) {
+    &.is-qr {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-areas:
+        'qr head'
+        'qr main';
+      align-content: center;
+      align-items: center;
+      column-gap: sp(16);
+      row-gap: sp(8);
+      text-align: left;
+
+      // QR과 상태 묶음을 각자 칸에 둠
+      .att-tablet__main {
+        display: contents;
+      }
+
+      .att-tablet__head {
+        grid-area: head;
+        align-self: end;
+        align-items: flex-start;
+      }
+
+      .att-tablet__qr {
+        grid-area: qr;
+      }
+
+      .att-tablet__info {
+        grid-area: main;
+        align-self: start;
+        align-items: flex-start;
+      }
+    }
+  }
+
+  // 상단: 교회 이름, 화면 제목, 날짜 (학생 화면 머리와 같은 모양, 태블릿 크기)
+  &__head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  &__brand {
+    display: flex;
+    align-items: center;
+    gap: sp(2);
+    color: $text-secondary;
+    @include type(body, 600, 1.4);
+
+    &::before {
+      content: '';
+      width: sp(2);
+      height: sp(2);
+      border-radius: $radius-full;
+      background: $color-accent;
+    }
+  }
+
+  &__title {
+    margin-top: sp(2);
+    @include type(display, 700, 1.3);
+    letter-spacing: -0.02em;
+  }
+
+  &__date {
+    display: inline-flex;
+    align-items: center;
+    margin-top: sp(3);
+    padding: sp(1) sp(4);
+    border-radius: $radius-full;
+    background: $bg-info;
+    color: $text-link;
+    @include type(body, 600, 1.4);
+  }
+
+  &__main {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: sp(8);
+    width: 100%;
+  }
+
+  // QR: 흰 바탕 카드. 크기는 화면 짧은 변 기준
+  // 세로 배치: 짧은 변의 70%, 단 높이의 절반을 넘지 않음 (머리·상태 자리)
+  // 가로 배치(bp-lg): 높이의 70%, 단 폭의 절반을 넘지 않음 (상태 자리)
+  &__qr {
+    flex-shrink: 0;
+    width: min(70vmin, 50vh);
+    height: min(70vmin, 50vh);
+    padding: sp(8);
+    border: $border-width solid $border-default;
+    border-radius: $radius-lg;
+    background: $bg-surface;
+
+    @include from($bp-pc) {
+      width: min(70vh, 50vw);
+      height: min(70vh, 50vw);
+    }
+  }
+
+  &__qr-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  &__qr-bg {
+    fill: $bg-surface;
+  }
+
+  &__qr-dots {
+    fill: $color-gray-900;
+  }
+
+  // 상태 문구와 출석 시간
+  &__info {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 100%;
+  }
+
+  &__state {
+    @include type-tablet-display;
+  }
+
+  &__desc {
+    margin-top: sp(4);
+    color: $text-secondary;
+    @include type-tablet-body;
+  }
+
+  &__time {
+    display: flex;
+    flex-direction: column;
+    align-items: inherit;
+    gap: sp(1);
+    margin-top: sp(8);
+  }
+
+  &__time-label {
+    color: $text-secondary;
+    @include type(subtitle, 600, 1.4);
+  }
+
+  &__time-value {
+    color: $text-link;
+    font-variant-numeric: tabular-nums;
+    @include type-tablet-body;
+  }
+}
+
+// =========================================================
+// 관리자 화면 (admin/index.html, A05~A08)
+// 숫자 먼저, 표 다음. 표는 bp-lg 미만에서 한 줄 목록(공통 .att-table)
+// - 최대 폭 $admin-max (bp-lg), 좌우 여백 sp(5) / sp(8) / sp(10) (가이드 3장)
+// - 공통 클래스(.att-card, .att-btn 등)는 여기서 다시 선언하지 않고 att-admin__* 로만 배치
+// =========================================================
+.att-admin {
+  width: 100%;
+  max-width: $admin-max;
+  margin: 0 auto;
+  padding: sp(6) sp(5) sp(12);
+
+  @include from($bp-tablet) {
+    padding: sp(8) sp(8) sp(12);
+  }
+
+  @include from($bp-pc) {
+    padding: sp(10) sp(10) sp(16);
+  }
+
+  // 상단: 교회 이름, 제목, 날짜 태그 / 오른쪽 로그아웃
+  &__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: sp(4);
+    margin-bottom: sp(6);
+  }
+
+  &__head-text {
+    min-width: 0;
+  }
+
+  &__brand {
+    display: flex;
+    align-items: center;
+    gap: sp(2);
+    color: $text-secondary;
+    @include type(caption, 600, 1.4);
+
+    &::before {
+      content: '';
+      width: sp(2);
+      height: sp(2);
+      border-radius: $radius-full;
+      background: $color-accent;
+    }
+  }
+
+  &__title {
+    margin-top: sp(3);
+    @include type(title, 700, 1.3);
+    letter-spacing: -0.02em;
+  }
+
+  &__date {
+    display: inline-flex;
+    align-items: center;
+    margin-top: sp(3);
+    padding: sp(1) sp(3);
+    border-radius: $radius-full;
+    background: $bg-info;
+    color: $text-link;
+    @include type(caption, 600, 1.4);
+  }
+
+  &__logout {
+    flex: none;
+  }
+
+  // 로그인·준비 중 카드: 학생 화면과 같은 폭
+  &__narrow {
+    max-width: $content-max;
+  }
+
+  &__form {
+    margin-top: sp(6);
+  }
+
+  &__alert {
+    margin-bottom: sp(5);
+  }
+
+  &__submit {
+    margin-top: sp(6);
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: sp(2);
+    margin-top: sp(6);
+  }
+
+  // 탭 아래 각 화면: 카드 사이 간격
+  &__panel {
+    display: grid;
+    gap: sp(5);
+    margin-top: sp(6);
+
+    @include from($bp-tablet) {
+      gap: sp(6);
+    }
+  }
+
+  // 카드 제목 줄: 왼쪽 제목, 오른쪽 버튼·입력 (좁으면 다음 줄)
+  &__card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: sp(4);
+  }
+
+  // 카드 머리 글 묶음 (제목, 상태 배지, 출석 시간)
+  // - bp-lg 미만: 머리 줄 전체 폭. 제목 줄 오른쪽 끝에 배지, 시간은 다음 줄
+  //   (버튼·날짜 칸은 그 아래 줄로 내려감)
+  // - bp-lg 이상: 머리 줄 왼쪽. 배지는 제목 바로 옆, 시간은 다음 줄 (버튼·날짜 칸은 오른쪽)
+  &__card-text {
+    flex: 1 1 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: sp(3);
+
+    .att-admin__sub {
+      display: contents;
+    }
+
+    // 배지(첫 자식)는 제목 줄 오른쪽, 비어 있으면(불러오는 중) 숨김
+    .att-admin__sub > :first-child {
+      grid-row: 1;
+      grid-column: 2;
+
+      &:empty {
+        display: none;
+      }
+    }
+
+    .att-admin__time {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      margin-top: sp(2);
+    }
+
+    @include from($bp-pc) {
+      flex: 0 1 auto;
+      grid-template-columns: auto minmax(0, 1fr);
+
+      .att-admin__sub > :first-child {
+        justify-self: start;
+      }
+    }
+  }
+
+  &__sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: sp(2) sp(3);
+    margin-top: sp(2);
+  }
+
+  &__time {
+    color: $text-secondary;
+    @include type(caption, 600, 1.4);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__note {
+    margin-top: sp(4);
+    color: $text-tertiary;
+    @include type(caption, 400, 1.5);
+  }
+
+  &__count {
+    color: $text-secondary;
+    @include type(body, 600, 1.4);
+    font-variant-numeric: tabular-nums;
+  }
+
+  // 날짜 고르기 + 글자 버튼 (입력창 높이에 맞춰 가운데)
+  &__date-pick {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: sp(2);
+  }
+
+  &__date-field {
+    flex: 1 1 auto;
+  }
+
+  &__date-btns {
+    display: flex;
+    align-items: center;
+    min-height: $control-height;
+  }
+
+  // 출석이 없는 날 안내
+  &__empty {
+    margin-top: sp(5);
+    color: $text-secondary;
+    @include type(body, 400, 1.6);
+  }
+
+  &__stats {
+    margin-top: sp(6);
+  }
+
+  // 종료 시각 바꾸기, 예비 QR 보기, 마감
+  &__tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: sp(2);
+    margin-top: sp(5);
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  &__backup {
+    margin-top: sp(5);
+    padding-top: sp(5);
+    border-top: $border-width solid $border-default;
+  }
+
+  &__table {
+    margin-top: sp(5);
+  }
+
+  // 특정일: 쉼 체크박스 아래 시작·종료 줄
+  &__special-times {
+    margin-top: sp(4);
+  }
+
+  // 특정일 목록: 위 입력 폼과 구분
+  &__special {
+    margin-top: sp(8);
+  }
+
+  // 학생 목록 검색: 휴대폰은 한 줄 전체, 태블릿 이상은 오른쪽
+  &__search {
+    width: 100%;
+
+    @include from($bp-tablet) {
+      flex: 0 1 $content-max;
+      width: auto;
+    }
+  }
+
+  &__badges {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: sp(1);
+  }
+
+  &__switches {
+    margin-top: sp(5);
+  }
+
+  // 토글 제목 옆 "준비 중" 배지 (2차 화면이 아직 없는 기능)
+  &__soon {
+    margin-left: sp(2);
+    vertical-align: middle;
+  }
+
+  &__dialog-switch {
+    margin-top: sp(5);
+  }
+
+  // 마감하지 않은 날짜 알림 (.att-alert--info 안)
+  &__unclosed {
+    display: grid;
+    gap: sp(1);
+    min-width: 0;
+  }
+
+  &__unclosed-title {
+    font-weight: 700;
+  }
+
+  &__dates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: sp(2);
+    margin-top: sp(2);
+  }
+
+  // 예비 QR (인쇄용 큰 QR). 흰 바탕, 조용한 영역은 SVG 안에 있음
+  &__qr {
+    width: 100%;
+    aspect-ratio: 1;
+    padding: sp(4);
+    border: $border-width solid $border-default;
+    border-radius: $radius-lg;
+    background: $bg-surface;
+  }
+
+  &__qr-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  &__qr-bg {
+    fill: $bg-surface;
+  }
+
+  &__qr-dots {
+    fill: $color-gray-900;
+  }
+}
+
+// 예비 QR 인쇄: 확인창의 제목과 QR만 종이에 나오게 (화면 폭 조건이 아닌 인쇄 조건)
+@media print {
+  body > :not(.att-admin__qr-dialog) {
+    display: none;
+  }
+
+  .att-admin__qr-dialog {
+    position: static;
+    max-width: none;
+    border: 0;
+
+    &::backdrop {
+      background: none;
+    }
+  }
+
+  .att-admin__no-print {
+    display: none;
+  }
+}

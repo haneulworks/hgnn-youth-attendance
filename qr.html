@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f3f6f9">
+<title>청소년부 출석 QR</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-gov-dynamic-subset.min.css">
+<link rel="stylesheet" href="resource/css/style.css">
+</head>
+<body>
+<div class="att-tablet" id="tablet">
+  <header class="att-tablet__head">
+    <p class="att-tablet__brand">향기나는교회 청소년부</p>
+    <h1 class="att-tablet__title">오늘 출석</h1>
+    <p class="att-tablet__date" id="today"></p>
+  </header>
+
+  <main class="att-tablet__main" id="main">
+    <!-- QR (출석 시간에만 보임) -->
+    <div class="att-tablet__qr" id="qr-box" hidden>
+      <svg class="att-tablet__qr-svg" id="qr-svg" role="img" aria-label="출석 QR 코드" focusable="false"></svg>
+    </div>
+
+    <!-- 상태와 출석 시간 -->
+    <section class="att-tablet__info" aria-labelledby="state-title">
+      <div role="status" aria-live="polite">
+        <h2 class="att-tablet__state" id="state-title">출석 화면을 준비하고 있어요.</h2>
+        <p class="att-tablet__desc" id="state-desc" hidden></p>
+      </div>
+      <p class="att-tablet__time" id="state-time" hidden>
+        <span class="att-tablet__time-label">출석 시간</span>
+        <span class="att-tablet__time-value" id="state-time-value"></span>
+      </p>
+    </section>
+  </main>
+</div>
+
+<script src="resource/js/config.js"></script>
+<script src="resource/js/api.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js" integrity="sha384-e9EFD6BGC90bkW9aDV5xbbBfzwN7G8YImHao2lfLVKV/hPB0E0go+H3I64h7oHtA" crossorigin="anonymous"></script>
+<script src="resource/js/qr.js"></script>
+</body>
+</html>

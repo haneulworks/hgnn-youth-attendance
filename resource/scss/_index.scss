@@ -1,0 +1,234 @@
+@charset 'UTF-8';
+@use 'sass:map';
+
+// =========================================================
+// 변수와 믹스인 (모든 partial 에서 @use 'index' as * 로 불러옴)
+// 1rem = 10px (html font-size 62.5%)
+// 이름은 .publish-kit/guide.md 2장과 같음. 목록: .publish-kit/common-catalog.md
+// =========================================================
+
+// ---------------------------------------------------------
+// 색 — 원색 팔레트
+// 강조색은 파랑 하나. 밝은 파랑 $color-accent 는 장식에만 사용. 고대비는 필수 아님(사용자 결정)
+// ---------------------------------------------------------
+$color-accent: #7aa0ea;        // 장식만 (점, 짧은 선, 목록 기호)
+$color-primary: #2457c5;       // 버튼, 링크, 포커스
+$color-primary-hover: #1c469f; // 버튼 hover·눌림
+$color-primary-soft: #ecf1fb;  // 안내 알림·배지 바탕
+
+$color-gray-900: #17202b;      // 본문, 제목
+$color-gray-700: #4a5563;      // 보조 문구
+$color-gray-600: #6b7684;      // 캡션, placeholder
+$color-gray-500: #a7b0bb;      // 입력창 테두리 (연하게. 고대비는 필수 아님(사용자 결정))
+$color-gray-200: #e1e6eb;      // 카드 테두리, 구분선
+$color-gray-100: #f3f6f9;      // 페이지 바탕
+$color-white: #ffffff;         // 카드
+
+$color-success: #15803d;
+$color-success-soft: #f0fdf4;
+$color-danger: #b42318;
+$color-danger-soft: #fef3f2;
+
+// ---------------------------------------------------------
+// 색 — 용도별 이름 (코드에서는 이 이름을 씀)
+// ---------------------------------------------------------
+$text-primary: $color-gray-900;    // 본문, 제목
+$text-secondary: $color-gray-700;  // 보조 설명, 날짜
+$text-tertiary: $color-gray-600;   // 캡션, placeholder
+$text-inverse: $color-white;       // 파랑 버튼 위 글자
+$text-link: $color-primary;        // 링크, 글자 버튼
+$text-error: $color-danger;        // 오류 메시지
+
+$bg-page: $color-gray-100;         // 페이지 바탕
+$bg-surface: $color-white;         // 카드, 입력창
+$bg-brand: $color-primary;         // 주 버튼
+$bg-info: $color-primary-soft;     // 안내 알림
+$bg-error: $color-danger-soft;     // 오류 알림
+$bg-dim: rgba($color-gray-900, 0.5); // 확인창 뒤 딤 (차가운 회색 기준)
+
+$border-default: $color-gray-200;  // 카드, 구분선
+$border-input: $color-gray-500;    // 입력창 (고대비는 필수 아님(사용자 결정))
+$border-focus: $color-primary;     // 포커스
+$border-error: $color-danger;      // 오류 입력창
+
+
+// ---------------------------------------------------------
+// 글자
+// ---------------------------------------------------------
+$font-family: 'Pretendard GOV Variable', 'Pretendard GOV', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+$font-sizes: (
+  tablet-display: 4.8rem,     // 태블릿 상태 문구 (bp-lg 는 tablet-display-lg)
+  tablet-display-lg: 5.6rem,
+  tablet-body: 2.8rem,        // 태블릿 출석 시간 (bp-lg 는 tablet-body-lg)
+  tablet-body-lg: 3.2rem,
+  display: 3.2rem,            // 완료 화면 이름, 관리자 큰 숫자
+  title: 2.6rem,              // 화면 제목
+  subtitle: 2rem,             // 카드 제목, 안내 제목
+  body: 1.7rem,               // 본문, 버튼
+  input: 1.8rem,              // 입력창 글자 (16px 이상)
+  caption: 1.4rem,            // 라벨, 캡션, 알림
+  small: 1.3rem,              // 바닥 안내, 표 보조
+);
+
+// ---------------------------------------------------------
+// 간격 (4px 단위)
+// ---------------------------------------------------------
+$space: (
+  1: 0.4rem,
+  2: 0.8rem,
+  3: 1.2rem,
+  4: 1.6rem,
+  5: 2rem,
+  6: 2.4rem,
+  8: 3.2rem,
+  10: 4rem,
+  12: 4.8rem,
+  16: 6.4rem,
+);
+
+// ---------------------------------------------------------
+// 반경·테두리·그림자
+// ---------------------------------------------------------
+$radius-sm: 0.8rem;            // 배지, 작은 글자 버튼
+$radius-md: 1.2rem;            // 버튼, 입력창, 알림
+$radius-lg: 1.6rem;            // 카드, 확인창
+$radius-full: 9999px;          // 점, 막대, 토글
+
+$border-width: 1px;            // 모든 테두리
+$focus-width: 0.3rem;          // 포커스 outline, 입력창 포커스 고리 (3px)
+
+// 그림자는 쓰지 않음. 입력창 고리만 예외 (테두리 2px 효과 + 바깥 옅은 고리)
+$shadow-error: inset 0 0 0 $border-width $border-error;
+$shadow-focus: inset 0 0 0 $border-width $border-focus, 0 0 0 $focus-width rgba($color-primary, 0.2);
+$shadow-focus-error: inset 0 0 0 $border-width $border-error, 0 0 0 $focus-width rgba($color-danger, 0.18);
+
+// ---------------------------------------------------------
+// z-index·시간
+// ---------------------------------------------------------
+$z-skip: 100;                  // 본문 바로가기
+$z-dim: 900;                   // 확인창 딤
+$z-modal: 1000;                // 확인창
+$z-toast: 1100;                // 저장 알림
+
+$duration-fast: 150ms;         // 색 변화
+$duration-check: 600ms;        // 완료 체크 애니메이션 (reduced-motion 이면 생략)
+$easing-base: cubic-bezier(0.4, 0, 0.2, 1);
+
+// ---------------------------------------------------------
+// 크기
+// ---------------------------------------------------------
+$control-height: 5.6rem;       // 버튼·입력창 높이 (52px 이상)
+$content-max: 44rem;           // 학생 화면 폭
+$input-action-space: 7.2rem;   // 오른쪽 글자 버튼이 있는 입력창의 오른쪽 여백
+$notice-mark-width: 4.8rem;    // 안내 화면 위 짧은 선
+$notice-mark-height: 0.4rem;
+$rule-dot-size: 0.5rem;        // 비밀번호 규칙 목록: 지키지 않음 점
+$rule-check-width: 0.5rem;     // 비밀번호 규칙 목록: 지킴 체크 (가로·세로·선 두께)
+$rule-check-height: 0.9rem;
+$rule-check-stroke: 0.2rem;
+$check-size: 7.2rem;           // 완료 체크 원 지름 (72px)
+$check-ring-width: 0.3rem;     // 완료 체크 원 테두리 두께
+$check-icon-size: 3.6rem;      // 원 안 체크 SVG 크기
+$check-stroke: 2;              // 체크 SVG 선 두께 (viewBox 24 기준, 3.6rem 에서 3px)
+
+// 관리자 화면
+$admin-max: 112rem;            // 관리자 화면 최대 폭 (bp-lg, 가이드 3장)
+$control-height-sm: 4.4rem;    // 작은 버튼 (표·목록 안). 터치 44px 이상 (가이드 7장)
+$control-min-width-sm: 8rem;   // 작은 버튼 최소 폭. 한글 4자(caption 600, 띄어쓰기 1칸 포함) + 좌우 sp(3) + 테두리 기준
+$spinner-size: 1.8rem;         // 요청 중 회전 표시
+$spinner-size-sm: 1.4rem;      // 작은 버튼의 회전 표시
+$badge-height: 2.8rem;         // 배지 높이
+$table-row-height: 5.2rem;     // 표·목록 한 줄 최소 높이
+$tab-height: 4.8rem;           // 탭 메뉴 높이
+$tab-indicator: 0.3rem;        // 선택된 탭 아래 선 두께
+$switch-width: 4.8rem;         // 토글 바탕 가로
+$switch-height: 2.8rem;        // 토글 바탕 세로
+$switch-knob: 2rem;            // 토글 손잡이 지름 (바탕 안쪽 여백 sp(1))
+$checkbox-size: 2rem;          // 체크박스 크기
+$dialog-max: 44rem;            // 확인창 최대 폭
+
+// ---------------------------------------------------------
+// 화면 폭 (config.json breakpoints: bp-md 768, bp-lg 1024)
+// ---------------------------------------------------------
+$bp-tablet: 768px;             // bp-md
+$bp-pc: 1024px;                // bp-lg
+
+@function fs($key) {
+  @return map.get($font-sizes, $key);
+}
+
+@function sp($key) {
+  @return map.get($space, $key);
+}
+
+// ---------------------------------------------------------
+// 입력칸 안 아이콘 (select 화살표, time 시계, date 달력)
+// 규칙: 입력칸 안 아이콘은 모두 20px, 오른쪽 여백은 입력칸 안쪽 여백(sp(4))과 같게.
+// 글자와 아이콘 사이 sp(2). 입력 글자(18px)와 비슷한 크기라 눈에 잘 띄고 높이 56px 안에서 균형
+// ---------------------------------------------------------
+$field-icon-size: 2rem;                    // 20px
+$field-icon-inset: sp(4);                  // 아이콘 오른쪽 여백 = 입력칸 왼쪽 안쪽 여백
+$field-icon-gap: sp(2);                    // 글자와 아이콘 사이
+$field-icon-hit: sp(2);                    // 시계·달력 아이콘 둘레 누름 영역 (20 + 8×2 = 36px)
+$field-icon-space: $field-icon-inset + $field-icon-size + $field-icon-gap; // 아이콘 있는 입력칸 오른쪽 안쪽 여백 (44px)
+// 아래 꺾쇠 (viewBox 24 안 가로 16, 시계·달력 아이콘과 눈에 보이는 크기를 맞춤. 선 2, 색 $text-secondary #4a5563)
+$field-select-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234a5563' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 8 8 8 8-8'/%3E%3C/svg%3E");
+
+// 화면 폭: min-width 만 (max-width 금지)
+@mixin from($w) {
+  @media (min-width: $w) {
+    @content;
+  }
+}
+
+// 글자: 크기, 굵기, 줄 간격
+@mixin type($size, $weight: 400, $line: 1.5) {
+  font-size: fs($size);
+  font-weight: $weight;
+  line-height: $line;
+}
+
+// 키보드 포커스 표시
+@mixin focus-ring($offset: 0.2rem) {
+  &:focus-visible {
+    outline: $focus-width solid $border-focus;
+    outline-offset: $offset;
+  }
+}
+
+// 태블릿 글자: bp-lg 에서 커짐 (가이드 2장 tablet-display, tablet-body)
+@mixin type-tablet-display {
+  @include type(tablet-display, 700, 1.25);
+  letter-spacing: -0.02em;
+
+  @include from($bp-pc) {
+    font-size: fs(tablet-display-lg);
+  }
+}
+
+@mixin type-tablet-body {
+  @include type(tablet-body, 600, 1.4);
+  letter-spacing: -0.01em;
+
+  @include from($bp-pc) {
+    font-size: fs(tablet-body-lg);
+  }
+}
+
+@mixin sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@mixin reduced-motion {
+  @media (prefers-reduced-motion: reduce) {
+    @content;
+  }
+}
