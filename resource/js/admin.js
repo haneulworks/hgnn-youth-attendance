@@ -171,6 +171,7 @@
   function clearAll() {
     settings = null;
     today = null;
+    resetTodayAuto();
     students = [];
     closeAllDialogs();
     ['today-rows', 'students-rows', 'special-rows', 'unclosed-dates', 'today-tools'].forEach((id) => $(id).replaceChildren());
@@ -276,6 +277,7 @@
     if (moveFocus) $(`${tab}-title`).focus();
 
     if (tab === 'today') loadToday();
+    else scheduleAuto(); // 다른 탭이면 자동 갱신 멈춤
     if (tab === 'students') loadStudents();
     if (tab === 'settings') loadSettings(true);
   }
@@ -347,22 +349,135 @@
     return !res.session_id || res.state === 'none' || res.state === 'rest';
   }
 
-  async function loadToday(date) {
+  const todayReset = $('btn-today-reset');
+  const todayReload = $('btn-today-reload');
+  const todayStamp = $('today-stamp');
+  const AUTO_MS = 30000;    // 자동 갱신 간격
+  let todayInFlight = 0;    // 진행 중인 att_admin_today 요청 수
+  let loadedAt = '';        // 마지막으로 받아 온 서울 시각 'HH:MM'
+  let autoTimer = null;     // 자동 갱신 타이머 (하나만)
+
+  // 지금 서울 시각 'HH:MM'
+  function seoulNow() {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).format(new Date());
+  }
+
+  // "오늘 보기"는 지난 날짜를 볼 때만
+  function syncReset() {
+    const hide = (todayDate.value || seoulToday()) === seoulToday();
+    if (hide && document.activeElement === todayReset) todayDate.focus();
+    todayReset.hidden = hide;
+  }
+
+  // 자동 갱신 조건: 로그인, 오늘의 출석 탭, 브라우저 탭이 보임,
+  // 보고 있는 날짜가 오늘이고 그날 세션이 시작 전이거나 출석 중(att_admin_today 의 state 가 'before' 또는 'open')
+  function autoEligible() {
+    return signedIn && currentTab() === 'today' && !document.hidden
+      && !!today && !!today.session_id && (today.state === 'open' || today.state === 'before')
+      && today.date === seoulToday() && todayDate.value === today.date;
+  }
+
+  // 선생님이 누르는 중이면 그 회차는 건너뜀 (확인창, 정정·마감·QR 처리 중, 예비 QR 켜기·끄기, 다른 요청)
+  function autoBusy() {
+    return todayInFlight > 0
+      || !!document.querySelector('dialog[open]')
+      || !!document.querySelector('[data-panel="today"] .is-loading')
+      || $('backup-on').disabled;
+  }
+
+  function stopAuto() {
+    clearTimeout(autoTimer);
+    autoTimer = null;
+  }
+
+  function scheduleAuto() {
+    stopAuto();
+    if (autoEligible()) autoTimer = setTimeout(autoTick, AUTO_MS);
+    renderStamp();
+  }
+
+  function autoTick() {
+    autoTimer = null;
+    if (!autoEligible()) { renderStamp(); return; }
+    if (autoBusy()) { scheduleAuto(); return; }
+    loadToday(undefined, { silent: true });
+  }
+
+  function renderStamp() {
+    if (todayReload.classList.contains('is-loading')) {
+      todayStamp.textContent = '불러오는 중…';
+      return;
+    }
+    if (!loadedAt) {
+      todayStamp.textContent = '';
+      return;
+    }
+    todayStamp.textContent = autoTimer ? `${loadedAt} 기준 · 자동 갱신 중` : `${loadedAt} 기준`;
+  }
+
+  // silent: 자동 갱신. 실패해도 문구를 띄우지 않음 (기준 시각만 그대로)
+  // 로그아웃·권한 없음: 자동 갱신과 기준 시각을 지움
+  function resetTodayAuto() {
+    stopAuto();
+    loadedAt = '';
+    todayStamp.textContent = '';
+  }
+
+  async function loadToday(date, opts) {
+    const silent = !!(opts && opts.silent);
     const d = date || todayDate.value || seoulToday();
     todayDate.value = d;
     todayDate.max = seoulToday();
+    syncReset();
     const mine = ++todaySeq;
-    const res = await call('att_admin_today', { p_date: d });
-    if (mine !== todaySeq || !res.ok) {
-      if (!res.ok && !res.auth) setMsg(todayMsg, res.message, true);
+    todayInFlight += 1;
+    let res;
+    try {
+      res = await call('att_admin_today', { p_date: d });
+    } finally {
+      todayInFlight -= 1;
+    }
+    if (mine !== todaySeq) return;
+    if (!res.ok) {
+      if (!res.auth && !silent) setMsg(todayMsg, res.message, true);
+      scheduleAuto();
       return;
     }
     today = res.data;
+    loadedAt = seoulNow();
     renderToday(today);
+    scheduleAuto();
+  }
+
+  // 다시 그릴 때 명단·도구 버튼의 포커스를 유지 (data-focus-key 로 같은 버튼을 찾음)
+  function focusedKey() {
+    const a = document.activeElement;
+    if (!a || !a.dataset || !a.dataset.focusKey) return '';
+    return $('today-rows').contains(a) || $('today-tools').contains(a) ? a.dataset.focusKey : '';
+  }
+
+  function focusKey(btn, key) {
+    btn.dataset.focusKey = String(key);
+    return btn;
+  }
+
+  function restoreFocus(key) {
+    if (!key) return;
+    const target = [...document.querySelectorAll('#today-rows [data-focus-key], #today-tools [data-focus-key]')]
+      .find((b) => b.dataset.focusKey === key);
+    if (target) target.focus({ preventScroll: true });
   }
 
   // 화면 그리기 (응답 형태: att_admin_today)
   function renderToday(t) {
+    const keep = focusedKey();
+    drawToday(t);
+    restoreFocus(keep);
+  }
+
+  function drawToday(t) {
     const isToday = t.date === seoulToday();
     const list = Array.isArray(t.students) ? t.students : [];
 
@@ -404,13 +519,13 @@
     const closed = t.state === 'closed';
     const tools = $('today-tools');
     if (isToday && !closed) {
-      tools.appendChild(button('종료 시각 바꾸기', 'secondary', (btn) => openExtend(btn)));
-      tools.appendChild(button('예비 QR 보기', 'secondary', (btn) => openBackup(btn)));
+      tools.appendChild(focusKey(button('종료 시각 바꾸기', 'secondary', (btn) => openExtend(btn)), 'tool:extend'));
       $('today-backup').hidden = false;
       $('backup-on').checked = !!t.backup_qr_enabled;
+      setBackupView(!!t.backup_qr_enabled);
     }
     if (t.state === 'open' || t.state === 'ended') {
-      tools.appendChild(button(isToday ? '출석 마감하기' : '이날 출석 마감하기', 'primary', (btn) => closeSession(btn, count)));
+      tools.appendChild(focusKey(button(isToday ? '출석 마감하기' : '이날 출석 마감하기', 'primary', (btn) => closeSession(btn, count)), 'tool:close'));
     }
 
     renderTodayRows(list, closed);
@@ -474,6 +589,7 @@
       const btn = button(label, 'secondary', (b) => setRecord(b, s, !present));
       btn.classList.add('att-btn--sm');
       btn.setAttribute('aria-label', `${s.name} ${label}`);
+      focusKey(btn, `row:${s.id}`);
       tdAct.appendChild(btn);
 
       tr.append(name, tdState, tdMeta, tdAct);
@@ -558,8 +674,15 @@
     });
   });
 
-  // 예비 QR 켜기·끄기 (오늘만)
+  // 예비 QR 켜기·끄기 (오늘만). "예비 QR 보기"는 켜져 있을 때만 보임
   const backupOn = $('backup-on');
+  const backupView = $('btn-today-backup');
+
+  function setBackupView(on) {
+    if (!on && document.activeElement === backupView) backupOn.focus();
+    backupView.hidden = !on;
+  }
+
   backupOn.addEventListener('change', async () => {
     if (!today) return;
     const on = backupOn.checked;
@@ -572,6 +695,7 @@
       return;
     }
     today.backup_qr_enabled = on;
+    setBackupView(on);
     setMsg(todayMsg, on ? '오늘 예비 QR을 켰어요.' : '오늘 예비 QR을 껐어요.');
   });
 
@@ -665,16 +789,21 @@
     return true;
   }
 
-  function openBackup(btn) {
+  // canRenew: 출석 설정에서 연 창만 "새로 만들기"를 보여 줌 (오늘의 출석에서는 닫기·인쇄하기만)
+  function openBackup(btn, canRenew) {
     withBusy(btn, '', async () => {
       clearBackup();
       backupError.textContent = '';
+      $('btn-backup-renew').hidden = !canRenew;
       openDialog(dialogBackup, btn);
       await fetchBackup(false);
     });
   }
 
   dialogBackup.addEventListener('close', clearBackup);
+
+  backupView.addEventListener('click', () => openBackup(backupView, false));
+  $('btn-settings-backup').addEventListener('click', (e) => openBackup(e.currentTarget, true));
 
   $('btn-backup-renew').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
@@ -697,13 +826,37 @@
   });
 
   todayDate.addEventListener('change', () => {
+    syncReset();
     if (todayDate.value) loadToday(todayDate.value);
   });
 
-  $('btn-today-reset').addEventListener('click', () => loadToday(seoulToday()));
+  todayReset.addEventListener('click', () => loadToday(seoulToday()));
 
-  $('btn-today-reload').addEventListener('click', (e) => {
-    withBusy(e.currentTarget, '', () => loadToday());
+  // 새로고침 (수동): 누르는 동안 disabled, 아이콘 회전, "불러오는 중…". 실패하면 문구를 보여 줌
+  todayReload.addEventListener('click', async () => {
+    if (todayReload.disabled) return;
+    const hadFocus = document.activeElement === todayReload;
+    todayReload.disabled = true;
+    todayReload.classList.add('is-loading');
+    renderStamp();
+    try {
+      await loadToday();
+    } finally {
+      todayReload.disabled = false;
+      todayReload.classList.remove('is-loading');
+      renderStamp();
+      if (hadFocus && (!document.activeElement || document.activeElement === document.body)) {
+        todayReload.focus({ preventScroll: true });
+      }
+    }
+  });
+
+  // 브라우저 탭이 다시 보이면 조건이 맞을 때 바로 한 번 불러옴. 숨으면 멈춤
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { stopAuto(); renderStamp(); return; }
+    if (!autoEligible()) return;
+    if (autoBusy()) scheduleAuto();
+    else loadToday(undefined, { silent: true });
   });
 
   // ---------------------------------------------------------
@@ -865,7 +1018,7 @@
     if (isBusy(btn)) return;
     const ok = await confirmDialog({
       title: `${s.name} 학생의 비밀번호를 초기화할까요?`,
-      desc: '공통 초기 비밀번호로 돌아가요. 다음 출석 때 새 비밀번호를 다시 만들어요.',
+      desc: '초기 비밀번호로 돌아가요. 다음 출석 때 새 비밀번호를 다시 만들어요.',
       ok: '초기화하기',
       danger: true,
       opener: btn,

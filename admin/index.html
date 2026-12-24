@@ -7,6 +7,9 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#f3f6f9">
 <title>청소년부 출석 관리</title>
+<link rel="icon" href="../resource/img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../resource/img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../resource/img/apple-touch-icon.png">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-gov-dynamic-subset.min.css">
 <link rel="stylesheet" href="../resource/css/style.css">
@@ -114,8 +117,11 @@
                 <input class="att-field__input" id="today-date" type="date">
               </div>
               <div class="att-admin__date-btns">
-                <button class="att-text-btn" id="btn-today-reset" type="button">오늘로</button>
-                <button class="att-text-btn" id="btn-today-reload" type="button">다시 불러오기</button>
+                <button class="att-text-btn" id="btn-today-reset" type="button" hidden>오늘 보기</button>
+                <span class="att-admin__stamp" id="today-stamp"></span>
+                <button class="att-text-btn att-admin__reload" id="btn-today-reload" type="button">
+                  <svg class="att-admin__reload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg>새로고침
+                </button>
               </div>
             </div>
           </div>
@@ -132,13 +138,15 @@
 
             <div class="att-admin__tools" id="today-tools"></div>
 
+            <!-- 예비 QR 사용: 스위치가 켜져 있을 때만 "예비 QR 보기" (공통 .att-switch--with-action: 글자·토글만 스위치, 버튼은 따로) -->
             <div class="att-admin__backup" id="today-backup" hidden>
-              <div class="att-switch">
+              <div class="att-switch att-switch--with-action">
                 <input class="att-switch__input" type="checkbox" role="switch" id="backup-on" aria-describedby="backup-on-desc">
                 <label class="att-switch__label" for="backup-on">
                   <span class="att-switch__text">오늘 예비 QR 사용</span>
-                  <span class="att-switch__track" aria-hidden="true"></span>
                 </label>
+                <button class="att-btn att-btn--secondary att-btn--sm att-switch__action" id="btn-today-backup" type="button" hidden>예비 QR 보기</button>
+                <label class="att-switch__toggle" for="backup-on"><span class="att-switch__track" aria-hidden="true"></span></label>
                 <p class="att-switch__desc" id="backup-on-desc">QR 화면을 띄울 수 없을 때 켜요. 켜면 인쇄한 예비 QR로도 오늘 출석할 수 있어요.</p>
               </div>
             </div>
@@ -264,7 +272,7 @@
           </form>
         </section>
 
-        <!-- 공통 초기 비밀번호 -->
+        <!-- 초기 비밀번호 -->
         <section class="att-card" aria-labelledby="pin-title">
           <h3 class="att-card__title" id="pin-title">초기 비밀번호</h3>
           <p class="att-card__desc">학생을 등록하거나 비밀번호를 초기화하면 이 비밀번호로 정해져요.</p>
@@ -288,6 +296,15 @@
               <button class="att-btn att-btn--primary" id="btn-pin" type="submit">저장하기</button>
             </div>
           </form>
+        </section>
+
+        <!-- 예비 QR (미리 인쇄용). 여기서 연 창에서만 새로 만들기 -->
+        <section class="att-card" aria-labelledby="backup-card-title">
+          <h3 class="att-card__title" id="backup-card-title">예비 QR</h3>
+          <p class="att-card__desc">QR 화면을 띄울 수 없는 날을 위해 미리 인쇄해 두세요. 쓰는 날에는 '오늘의 출석'에서 예비 QR 사용을 켜요.</p>
+          <div class="att-admin__actions">
+            <button class="att-btn att-btn--secondary" id="btn-settings-backup" type="button">예비 QR 보기</button>
+          </div>
         </section>
 
         <!-- 기능 노출 -->

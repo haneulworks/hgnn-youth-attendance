@@ -370,10 +370,47 @@
     flex: 1 1 auto;
   }
 
+  // 날짜 칸 옆: 오늘 보기(지난 날짜일 때만), 기준 시각, 새로고침
   &__date-btns {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    column-gap: sp(1); // 포커스 테두리가 옆 글자에 겹치지 않게
     min-height: $control-height;
+  }
+
+  // 불러온 시각 "HH:MM 기준" (aria-live 없음: 자동 갱신마다 읽히지 않게)
+  &__stamp {
+    color: $text-tertiary;
+    @include type(small, 500, 1.4);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  // 새로고침: 아이콘 + 글자
+  &__reload {
+    display: inline-flex;
+    align-items: center;
+    gap: sp(1);
+    white-space: nowrap;
+  }
+
+  &__reload-icon {
+    flex: none;
+    width: sp(4);
+    height: sp(4);
+  }
+
+  &__reload.is-loading &__reload-icon {
+    animation: att-spin 0.8s linear infinite;
+
+    @include reduced-motion {
+      animation: none;
+    }
   }
 
   // 출석이 없는 날 안내
@@ -399,6 +436,7 @@
     }
   }
 
+  // 오늘 예비 QR 사용 박스 (버튼 배치는 공통 .att-switch--with-action)
   &__backup {
     margin-top: sp(5);
     padding-top: sp(5);

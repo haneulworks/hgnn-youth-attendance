@@ -55,6 +55,7 @@ GitHub 저장소는 아직 만들지 않았다(이름·공개 여부 사용자 �
   `npx -y sass@1.83.4 --no-source-map --style=expanded resource/scss/style.scss resource/css/style.css`
 - 로컬 확인: 이 PC에는 Python이 없다. 정적 서버가 필요하면 Node로 임시 서버를 띄운다(스크립트는 프로젝트 밖에 둔다).
 - 화면 확인은 크롬 데브툴즈 MCP의 emulate로 390px(휴대폰), 768px(태블릿), 1280px(PC)에서 본다.
+- 버튼·스위치 동작은 click 도구로 실제로 눌러 확인한다. evaluate_script의 `.click()`이나 hidden·checked 변경으로 확인했다고 하지 않는다(사용자 요청 2026-12-24, 겹친 label 때문에 버튼이 안 눌리는 문제를 놓친 적 있음). 직원에게도 같은 방식으로 확인하게 한다
 - 학생 화면의 출석 입력 폼은 유효한 QR이 있어야 열린다. 디자인만 볼 때는 evaluate_script로 `#view-form`의 hidden을 풀어서 본다(코드에 미리보기 모드를 넣지 않는다).
 
 ## 코드 구조 메모

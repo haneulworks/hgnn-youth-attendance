@@ -949,6 +949,65 @@ tr > .att-table__actions {
   font-weight: 400;
   line-height: 1.5;
 }
+.att-switch--with-action {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.att-switch--with-action .att-switch__label {
+  grid-row: 1;
+  grid-column: 1;
+  justify-self: start;
+}
+.att-switch__toggle {
+  display: flex;
+  align-items: center;
+  min-height: 4.4rem;
+  cursor: pointer;
+}
+.att-switch--with-action .att-switch__toggle {
+  grid-row: 1;
+  grid-column: 2;
+  margin-left: 1.6rem;
+}
+.att-switch--with-action .att-switch__desc {
+  grid-row: 2;
+  grid-column: 1/-1;
+}
+.att-switch--with-action .att-switch__action {
+  grid-row: 3;
+  grid-column: 1/-1;
+  justify-self: start;
+  margin-top: 1.2rem;
+}
+@media (min-width: 768px) {
+  .att-switch--with-action {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .att-switch--with-action .att-switch__action {
+    grid-row: 1;
+    grid-column: 2;
+    margin-top: 0;
+    margin-left: 1.6rem;
+  }
+  .att-switch--with-action .att-switch__toggle {
+    grid-column: 3;
+  }
+}
+.att-switch__input:checked ~ .att-switch__toggle .att-switch__track {
+  background: #2457c5;
+}
+.att-switch__input:checked ~ .att-switch__toggle .att-switch__track::before {
+  transform: translateX(2rem);
+}
+.att-switch__input:focus-visible ~ .att-switch__toggle .att-switch__track {
+  outline: 0.3rem solid #2457c5;
+  outline-offset: 0.2rem;
+}
+.att-switch__input:disabled ~ .att-switch__label, .att-switch__input:disabled ~ .att-switch__toggle {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
 
 .att-dialog {
   width: calc(100% - 4rem);
@@ -1458,8 +1517,40 @@ tr > .att-table__actions {
 }
 .att-admin__date-btns {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  column-gap: 0.4rem;
   min-height: 5.6rem;
+}
+.att-admin__stamp {
+  color: #6b7684;
+  font-size: 1.3rem;
+  font-weight: 500;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.att-admin__stamp:empty {
+  display: none;
+}
+.att-admin__reload {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+.att-admin__reload-icon {
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+}
+.att-admin__reload.is-loading .att-admin__reload-icon {
+  animation: att-spin 0.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .att-admin__reload.is-loading .att-admin__reload-icon {
+    animation: none;
+  }
 }
 .att-admin__empty {
   margin-top: 2rem;

@@ -947,6 +947,87 @@ select.att-field__input {
     color: $text-tertiary;
     @include type(caption, 400, 1.5);
   }
+
+  // -------------------------------------------------------
+  // --with-action: 스위치 줄 안에 버튼이 있을 때
+  // 글자 label(__label)과 토글 label(__toggle)을 같은 input 에 따로 연결하고,
+  // 그 사이 버튼(__action)과 빈 곳은 어느 label 에도 들어가지 않게 함 (눌러도 스위치 반응 없음)
+  // - bp-sm: [글자][토글] / 안내 문구 / 버튼(왼쪽)
+  // - bp-md 이상: [글자 ... 버튼][토글] / 안내 문구
+  // -------------------------------------------------------
+  &--with-action {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  &--with-action &__label {
+    grid-row: 1;
+    grid-column: 1;
+    justify-self: start; // 글자 폭만 누를 수 있게
+  }
+
+  &__toggle {
+    display: flex;
+    align-items: center;
+    min-height: $control-height-sm;
+    cursor: pointer;
+  }
+
+  &--with-action &__toggle {
+    grid-row: 1;
+    grid-column: 2;
+    margin-left: sp(4);
+  }
+
+  &--with-action &__desc {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  &--with-action &__action {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-top: sp(3);
+  }
+
+  @include from($bp-tablet) {
+    &--with-action {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+
+    &--with-action &__action {
+      grid-row: 1;
+      grid-column: 2;
+      margin-top: 0;
+      margin-left: sp(4);
+    }
+
+    &--with-action &__toggle {
+      grid-column: 3;
+    }
+  }
+
+  // 토글 label 은 input 바로 뒤가 아니므로 ~ 로 연결
+  &__input:checked ~ &__toggle &__track {
+    background: $color-primary;
+
+    &::before {
+      transform: translateX($switch-width - $switch-knob - sp(1) * 2);
+    }
+  }
+
+  &__input:focus-visible ~ &__toggle &__track {
+    outline: $focus-width solid $border-focus;
+    outline-offset: 0.2rem;
+  }
+
+  &__input:disabled ~ &__label,
+  &__input:disabled ~ &__toggle {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
 }
 
 // ---------------------------------------------------------
