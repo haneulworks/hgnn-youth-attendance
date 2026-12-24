@@ -195,7 +195,6 @@
   }
 
   // 규칙 목록: attPinProblem 과 같은 기준으로 항목마다 지킴 표시
-  // (이름·생일 피하기는 검사할 수 없는 권장 항목이라 data-rule 없음)
   function updateRules() {
     const pin = inputNewPin.value;
     const met = {
