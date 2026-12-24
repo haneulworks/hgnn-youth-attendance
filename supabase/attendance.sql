@@ -70,6 +70,10 @@ create table if not exists public.attendance_groups (
   name       text not null unique check (char_length(btrim(name)) between 1 and 20),
   sort_order integer not null default 0
 );
+-- 학년 6개 고정 (사용자 결정 2026-12-25). 이미 있으면 그대로
+insert into public.attendance_groups (name, sort_order)
+values ('중1', 1), ('중2', 2), ('중3', 3), ('고1', 4), ('고2', 5), ('고3', 6)
+on conflict (name) do nothing;
 
 -- 학생
 create table if not exists public.students (
@@ -752,6 +756,34 @@ returns void language plpgsql volatile security definer set search_path = '' as 
 begin
   perform attendance_private.require_admin();
   delete from public.attendance_groups where id = p_id;
+end;
+$$;
+
+-- 학년 올리기 (12월 마지막 예배 뒤 관리자가 직접 실행. 사용자 결정 2026-12-25)
+-- 고3 학생은 청년부로 가므로 쉬는 중인 학생까지 출석 기록과 함께 삭제, 나머지는 한 학년씩 올림. 학년 없는 학생은 그대로
+create or replace function public.att_admin_promote_grades()
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_names text[] := array['중1', '중2', '중3', '고1', '고2', '고3'];
+  v_ids uuid[];
+  v_deleted integer;
+  v_moved integer := 0;
+  n integer;
+begin
+  perform attendance_private.require_admin();
+  select array_agg(g.id order by array_position(v_names, g.name)) into v_ids
+    from public.attendance_groups g where g.name = any (v_names);
+  if coalesce(array_length(v_ids, 1), 0) <> 6 then
+    raise exception '학년(중1~고3) 그룹이 모두 있어야 합니다.';
+  end if;
+  delete from public.students where group_id = v_ids[6];
+  get diagnostics v_deleted = row_count;
+  for i in reverse 5..1 loop
+    update public.students set group_id = v_ids[i + 1] where group_id = v_ids[i];
+    get diagnostics n = row_count;
+    v_moved := v_moved + n;
+  end loop;
+  return jsonb_build_object('deleted', v_deleted, 'moved', v_moved);
 end;
 $$;
 

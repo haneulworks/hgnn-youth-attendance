@@ -24,7 +24,7 @@
   // 지시서 표에 없는 문구: 티켓 없이 이 페이지를 바로 열었을 때
   const NO_TICKET_MESSAGE = {
     title: '출석한 뒤에 볼 수 있어요.',
-    desc: '태블릿의 QR을 스캔해 출석하면 완료 화면에서 내 출석 현황을 볼 수 있어요.',
+    desc: '출석을 마친 화면에서 \'내 출석 현황 보기\'를 눌러 주세요.',
   };
 
   const periodGroup = $('period-group');

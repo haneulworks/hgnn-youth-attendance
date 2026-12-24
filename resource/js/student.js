@@ -245,7 +245,7 @@
     }
     if (inputNewPin.value !== inputNewPinConfirm.value) {
       // 지시서 표에 없는 문구 (요청: requests/A02.md)
-      setPinError('두 비밀번호가 같지 않아요. 확인 칸에 같은 비밀번호를 넣어 주세요.', 'confirm');
+      setPinError('두 비밀번호가 일치하지 않아요. 같은 비밀번호를 입력해 주세요.', 'confirm');
       inputNewPinConfirm.value = '';
       inputNewPinConfirm.focus();
       return;
@@ -277,8 +277,8 @@
   // [완료 문구, 설명]
   const DONE_MESSAGES = {
     recorded: ['출석했어요.', '오늘 출석이 저장됐어요.'],
-    already: ['이미 출석했어요.', '오늘 출석은 벌써 저장되어 있어요.'],
-    changed: ['출석했어요.', '비밀번호도 바꿨어요. 다음 출석부터 새 비밀번호를 넣어요.'],
+    already: ['이미 출석했어요.', '오늘 출석이 저장되어 있어요.'],
+    changed: ['출석했어요.', '비밀번호도 바꿨어요. 다음 출석부터 새 비밀번호를 입력해 주세요.'],
     changed_only: ['비밀번호를 바꿨어요.', '오늘 출석은 선생님께 말씀해 주세요.'],
   };
 

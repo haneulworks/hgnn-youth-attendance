@@ -6,6 +6,7 @@
    - 태블릿 키, 예비 QR 값, 초기 비밀번호는 저장하지 않고 콘솔에도 출력하지 않음
    - 출석 통계는 feature_admin_stats 가 켜졌을 때만 template 에서 꺼내 탭·패널을 만듦 (꺼지면 빼냄)
    - 출석 설정의 특정일 카드도 feature_special_days 가 켜졌을 때만 template 에서 꺼내 넣음
+   - 학년(그룹)은 feature_groups 가 켜졌을 때만 고르기·표시·학년 올리기를 만듦. 학생 화면에는 학년이 없음
    - 2차 기능 중 그룹, 순위 이름 공개 화면은 만들지 않음
 ========================================================= */
 (function () {
@@ -20,7 +21,7 @@
   const STATE_LABELS = {
     before: '시작 전',
     open: '출석 중',
-    ended: '시간 끝 (마감 전)',
+    ended: '마감 대기',
     closed: '마감됨',
     rest: '쉬는 날',
     none: '예배 없음',
@@ -28,7 +29,7 @@
 
   const NETWORK_TEXT = attMessage('network').text;
   const NO_ADMIN_TEXT = '출석 관리자 권한이 없어요.';
-  const EXPIRED_TEXT = '로그인이 끝났어요. 다시 로그인해 주세요.';
+  const EXPIRED_TEXT = '로그인 시간이 지났어요. 다시 로그인해 주세요.';
 
   const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -174,6 +175,7 @@
     settings = null;
     syncStats();
     syncSpecial();
+    syncGroups();
     today = null;
     resetTodayAuto();
     students = [];
@@ -567,20 +569,24 @@
     none: ['att-badge att-badge--none', '미확인'],
   };
 
-  function renderTodayRows(list, closed) {
+  // 학년 거르기는 명단 보기만 바꿈 (위 숫자 요약·마감 인원은 전체 기준)
+  function renderTodayRows(all, closed) {
     const rows = $('today-rows');
+    syncLeadHead(rows);
+    const filtering = groupsActive && todayGrade !== 'all';
+    const list = filtering ? all.filter((s) => matchGrade(s, todayGrade)) : all;
+    $('today-count').textContent = filtering ? `${gradeLabel(todayGrade)} ${list.length}명` : '';
     if (list.length === 0) {
       const tr = el('tr');
-      const td = el('td', 'att-table__empty', '등록된 학생이 없어요.');
-      td.colSpan = 4;
+      const td = el('td', 'att-table__empty', filtering && all.length ? '고른 학년의 학생이 없어요.' : '등록된 학생이 없어요.');
+      td.colSpan = 4 + leadCols();
       tr.appendChild(td);
       rows.appendChild(tr);
       return;
     }
     list.forEach((s) => {
       const tr = el('tr');
-      const name = el('th', 'att-table__name', s.name);
-      name.scope = 'row';
+      const name = nameCell(s);
 
       const badge = STATUS_BADGE[s.status] || STATUS_BADGE.none;
       const tdState = el('td');
@@ -604,7 +610,7 @@
       focusKey(btn, `row:${s.id}`);
       tdAct.appendChild(btn);
 
-      tr.append(name, tdState, tdMeta, tdAct);
+      tr.append(...leadCells(s), name, tdState, tdMeta, tdAct);
       rows.appendChild(tr);
     });
   }
@@ -664,12 +670,12 @@
     if (!today || isBusy(btn)) return;
     const value = extendTime.value;
     if (!value) {
-      setError(extendError, '새 종료 시각을 넣어 주세요.', [extendTime]);
+      setError(extendError, '새 종료 시각을 입력해 주세요.', [extendTime]);
       extendTime.focus();
       return;
     }
     if (today.opens_at && value <= today.opens_at) {
-      setError(extendError, `출석 시작(${today.opens_at})보다 늦은 시각을 넣어 주세요.`, [extendTime]);
+      setError(extendError, `출석 시작(${today.opens_at})보다 늦은 시각을 입력해 주세요.`, [extendTime]);
       extendTime.focus();
       return;
     }
@@ -722,7 +728,7 @@
       opener: btn,
     });
     if (!ok) return;
-    await withBusy(btn, '여는 중이에요', async () => {
+    await withBusy(btn, '열고 있어요', async () => {
       const res = await call('att_admin_connect_tablet');
       if (!res.ok || typeof res.data !== 'string' || !res.data) {
         if (!res.auth) setMsg(todayMsg, res.message || NETWORK_TEXT, true);
@@ -822,7 +828,7 @@
     if (isBusy(btn)) return;
     const ok = await confirmDialog({
       title: '예비 QR을 새로 만들까요?',
-      desc: '이전에 인쇄한 예비 QR은 쓸 수 없게 돼요.',
+      desc: '이전에 인쇄한 예비 QR은 사용할 수 없게 돼요.',
       ok: '새로 만들기',
       danger: true,
       opener: btn,
@@ -893,15 +899,20 @@
 
   function renderStudents() {
     const q = nameKey(search.value);
-    const list = q ? students.filter((s) => nameKey(s.name).includes(q)) : students;
-    $('students-count').textContent = `${students.length}명`;
+    // 학년 거르기 → 이름 검색. 인원 수는 학년 거르기 결과 기준
+    const filtering = groupsActive && studentsGrade !== 'all';
+    const inGrade = filtering ? students.filter((s) => matchGrade(s, studentsGrade)) : students;
+    const list = q ? inGrade.filter((s) => nameKey(s.name).includes(q)) : inGrade;
+    $('students-count').textContent = `${inGrade.length}명`;
 
     const rows = $('students-rows');
+    syncLeadHead(rows);
     rows.replaceChildren();
     if (list.length === 0) {
       const tr = el('tr');
-      const td = el('td', 'att-table__empty', q ? '찾는 이름이 없어요.' : '등록된 학생이 없어요.');
-      td.colSpan = 3;
+      const td = el('td', 'att-table__empty',
+        q && inGrade.length ? '찾는 이름이 없어요.' : (filtering && students.length ? '고른 학년의 학생이 없어요.' : '등록된 학생이 없어요.'));
+      td.colSpan = 3 + leadCols();
       tr.appendChild(td);
       rows.appendChild(tr);
       return;
@@ -909,8 +920,7 @@
 
     list.forEach((s) => {
       const tr = el('tr');
-      const name = el('th', 'att-table__name', s.name);
-      name.scope = 'row';
+      const name = nameCell(s);
 
       // 배지가 없으면 칸을 비워 둠 (목록 모양에서 자리를 차지하지 않음)
       const tdState = el('td');
@@ -935,7 +945,7 @@
         tdAct.appendChild(btn);
       });
 
-      tr.append(name, tdState, tdAct);
+      tr.append(...leadCells(s), name, tdState, tdAct);
       rows.appendChild(tr);
     });
   }
@@ -966,36 +976,48 @@
     }
     setError(addError, '', [addName]);
     withBusy(btn, '등록하고 있어요', async () => {
+      const useGrade = groupsActive && addGrade.field.isConnected;
+      const grade = useGrade ? (addGrade.value || '') : '';
       const res = await call('att_admin_add_student', {
-        p_name: name, p_confirmed: true, p_group: null, p_rank_name_public: false,
+        p_name: name, p_confirmed: true, p_group: grade || null, p_rank_name_public: false,
       });
       if (!res.ok) {
         if (!res.auth) setError(addError, res.message, [addName]);
         return;
       }
       formAdd.reset();
-      setMsg(studentsMsg, `${name} 학생을 등록했어요. 처음 출석할 때 초기 비밀번호를 넣어요.`);
+      // 같은 학년을 이어서 등록하기 쉽게 고른 학년은 남겨 둠
+      if (useGrade) addGrade.value = grade;
+      setMsg(studentsMsg, `${name} 학생을 등록했어요. 처음 출석할 때 초기 비밀번호를 입력해요.`);
       await loadStudents();
       addName.focus();
     });
   });
 
-  // 수정 (이름, 활동 중/쉬는 중). 그룹·순위 이름 공개는 기존 값 유지
+  // 수정 (이름, 학년, 활동 중/쉬는 중). 순위 이름 공개는 기존 값 유지
+  // 학년 기능이 꺼져 있거나 학년 목록을 못 받았으면 학년은 기존 값을 그대로 보냄 (지워지지 않게)
   const dialogEdit = $('dialog-edit');
   const editName = $('edit-name');
   const editActive = $('edit-active');
   const editError = $('edit-error');
   let editing = null;
+  let editKeepGroup = true; // true 면 기존 group_id 그대로 보냄
 
   function openEdit(btn, s) {
     editing = s;
     editName.value = s.name;
     editActive.checked = !!s.is_active;
+    const known = !s.group_id || groups.some((g) => g.id === s.group_id);
+    editKeepGroup = !(groupsActive && editGrade.field.isConnected && known);
+    if (!editKeepGroup) editGrade.value = s.group_id || '';
     setError(editError, '', [editName]);
     openDialog(dialogEdit, btn);
   }
 
-  dialogEdit.addEventListener('close', () => { editing = null; });
+  dialogEdit.addEventListener('close', () => {
+    editing = null;
+    editGrade.close();
+  });
 
   $('form-edit').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -1012,7 +1034,7 @@
       const res = await call('att_admin_update_student', {
         p_id: s.id,
         p_name: name,
-        p_group: s.group_id || null,
+        p_group: editKeepGroup ? (s.group_id || null) : (editGrade.value || null),
         p_rank_name_public: !!s.rank_name_public,
         p_is_active: editActive.checked,
       });
@@ -1070,10 +1092,152 @@
   }
 
   // ---------------------------------------------------------
+  // 커스텀 셀렉트 (공통 .att-select 모양 + 동작). 기본 <select> 대신 씀
+  // customSelect({ label, value, onChange, onToggle, size: 'sm', inline, hideLabel })
+  //   onToggle(open): 목록을 열고 닫을 때 (확인창 안에서 목록이 잘리지 않게 할 때 씀)
+  //   .field: 라벨까지 묶은 .att-field, .value: 고른 값 읽기·쓰기,
+  //   .setOptions(items, value): 항목 다시 채우기 (items: [{ value, label }], label 은 textContent)
+  // 키보드: 단추 Enter·Space·↑↓ 열기, 목록 ↑↓·Home·End 이동, Enter·Space 고르기, Esc 닫기, Tab 닫고 다음으로
+  // ---------------------------------------------------------
+  let selectSeq = 0;
+  function customSelect({ label, value = null, onChange, onToggle, size, inline, hideLabel }) {
+    selectSeq += 1;
+    const base = `att-select-${selectSeq}`;
+    const field = el('div', inline ? 'att-field att-field--inline' : 'att-field');
+    const lab = el('span', hideLabel ? 'att-field__label sr-only' : 'att-field__label', label);
+    lab.id = `${base}-label`;
+    const root = el('div', size === 'sm' ? 'att-select att-select--sm' : 'att-select');
+    const btn = el('button', 'att-select__button');
+    btn.type = 'button';
+    btn.id = `${base}-btn`;
+    btn.setAttribute('aria-haspopup', 'listbox');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', `${base}-list`);
+    btn.setAttribute('aria-labelledby', `${lab.id} ${btn.id}`);
+    const shown = el('span', 'att-select__value');
+    btn.appendChild(shown);
+    const list = el('ul', 'att-select__list');
+    list.id = `${base}-list`;
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-labelledby', lab.id);
+    list.tabIndex = -1;
+    list.hidden = true;
+    root.append(btn, list);
+    field.append(lab, root);
+
+    let items = [];
+    let current = value;
+    let active = -1;
+
+    function render() {
+      list.replaceChildren();
+      items.forEach((it, i) => {
+        const li = el('li', 'att-select__option', it.label);
+        li.id = `${base}-o${i}`;
+        li.setAttribute('role', 'option');
+        li.setAttribute('aria-selected', String(it.value === current));
+        li.addEventListener('click', () => choose(i));
+        list.appendChild(li);
+      });
+      const cur = items.find((it) => it.value === current);
+      shown.textContent = cur ? cur.label : '';
+    }
+
+    function setActive(i) {
+      const opts = [...list.children];
+      opts.forEach((o) => o.classList.remove('is-active'));
+      active = opts.length ? (i + opts.length) % opts.length : -1;
+      if (active < 0) {
+        list.removeAttribute('aria-activedescendant');
+        return;
+      }
+      opts[active].classList.add('is-active');
+      list.setAttribute('aria-activedescendant', opts[active].id);
+      opts[active].scrollIntoView({ block: 'nearest' });
+    }
+
+    function isOpen() {
+      return !list.hidden;
+    }
+
+    function open() {
+      if (!items.length || btn.disabled) return;
+      if (onToggle) onToggle(true);
+      list.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+      list.focus();
+      setActive(Math.max(0, items.findIndex((it) => it.value === current)));
+    }
+
+    function close(focusButton) {
+      if (!isOpen()) return;
+      list.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+      [...list.children].forEach((o) => o.classList.remove('is-active'));
+      list.removeAttribute('aria-activedescendant');
+      active = -1;
+      if (onToggle) onToggle(false);
+      if (focusButton) btn.focus();
+    }
+
+    function choose(i) {
+      const it = items[i];
+      close(true);
+      if (!it || it.value === current) return;
+      current = it.value;
+      render();
+      if (onChange) onChange(current);
+    }
+
+    btn.addEventListener('click', () => (isOpen() ? close(true) : open()));
+    btn.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        open();
+      }
+    });
+    list.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') setActive(active + 1);
+      else if (e.key === 'ArrowUp') setActive(active - 1);
+      else if (e.key === 'Home') setActive(0);
+      else if (e.key === 'End') setActive(items.length - 1);
+      else if (e.key === 'Enter' || e.key === ' ') choose(active);
+      else if (e.key === 'Escape') {
+        e.stopPropagation(); // 확인창 안에서는 창이 아니라 목록만 닫음
+        close(true);
+      } else if (e.key === 'Tab') {
+        close(false);
+        return;
+      } else return;
+      e.preventDefault();
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (isOpen() && !root.contains(e.target)) close(false);
+    });
+
+    return {
+      field,
+      button: btn,
+      close: () => close(false),
+      get value() { return current; },
+      set value(v) { current = v; render(); },
+      setOptions(next, v) {
+        close(false);
+        items = next.slice();
+        current = items.some((it) => it.value === v) ? v : (items[0] ? items[0].value : null);
+        render();
+      },
+    };
+  }
+
+  // ---------------------------------------------------------
   // 출석 설정 (A08)
   // ---------------------------------------------------------
   const settingsMsg = $('settings-msg');
-  const setWeekday = $('set-weekday');
+  // 예배 요일: 커스텀 셀렉트 (값은 요일 숫자 문자열 '0'~'6', 0 = 일요일)
+  const setWeekday = customSelect({ label: '예배 요일', value: '0' });
+  setWeekday.setOptions(['일', '월', '화', '수', '목', '금', '토'].map((d, i) => ({ value: String(i), label: `${d}요일` })), '0');
+  $('set-weekday-slot').replaceWith(setWeekday.field);
   const setService = $('set-service');
   const setOpen = $('set-open');
   const setClose = $('set-close');
@@ -1090,6 +1254,7 @@
     settings = c;
     syncStats();
     syncSpecial();
+    syncGroups();
   }
 
   async function loadSettings(fill) {
@@ -1113,7 +1278,7 @@
     setError(timeError, '', [setService, setOpen, setClose, setAbsent]);
     setError(pinError, '', [setPin]);
     $('set-pin-caption').textContent = setPin.value
-      ? '초기 비밀번호를 바꾸면 새로 등록하거나 초기화한 학생부터 적용돼요.'
+      ? '바꾸면 그다음 등록·초기화부터 적용돼요.'
       : '아직 정하지 않았어요. 정해야 학생을 등록할 수 있어요.';
     setSecretVisible($('form-pin').querySelector('[data-secret-toggle]'), setPin, false);
 
@@ -1138,7 +1303,7 @@
     const missing = [setService, setOpen, setClose].filter((i) => !i.value);
     setError(timeError, '', [setService, setOpen, setClose, setAbsent]);
     if (missing.length) {
-      setError(timeError, '시각을 모두 넣어 주세요.', missing);
+      setError(timeError, '시각을 모두 입력해 주세요.', missing);
       missing[0].focus();
       return;
     }
@@ -1148,7 +1313,7 @@
       return;
     }
     if (!Number.isInteger(weeks) || weeks < 1 || weeks > 12) {
-      setError(timeError, '장기 결석 기준은 1~12주로 넣어 주세요.', [setAbsent]);
+      setError(timeError, '장기 결석 기준은 1~12주로 입력해 주세요.', [setAbsent]);
       setAbsent.focus();
       return;
     }
@@ -1175,7 +1340,7 @@
     if (isBusy(btn)) return;
     const value = setPin.value;
     if (!/^[0-9]{6}$/.test(value)) {
-      setError(pinError, '숫자 6자리로 넣어 주세요.', [setPin]);
+      setError(pinError, '숫자 6자리로 입력해 주세요.', [setPin]);
       setPin.focus();
       return;
     }
@@ -1186,8 +1351,8 @@
         if (!res.auth) setError(pinError, res.message, [setPin]);
         return;
       }
-      $('set-pin-caption').textContent = '초기 비밀번호를 바꾸면 새로 등록하거나 초기화한 학생부터 적용돼요.';
-      setMsg(settingsMsg, '저장했어요. 새로 등록하거나 초기화한 학생부터 적용돼요.');
+      $('set-pin-caption').textContent = '바꾸면 그다음 등록·초기화부터 적용돼요.';
+      setMsg(settingsMsg, '저장했어요. 그다음 등록·초기화부터 적용돼요.');
     });
   });
 
@@ -1208,6 +1373,7 @@
       if (settings) settings[key] = on;
       if (key === 'feature_admin_stats') syncStats();
       if (key === 'feature_special_days') syncSpecial();
+      if (key === 'feature_groups') syncGroups();
       const name = input.parentElement.querySelector('.att-switch__text').dataset.name;
       setMsg(settingsMsg, `${name} 기능을 ${on ? '켰어요' : '껐어요'}.`);
       input.focus();
@@ -1265,12 +1431,12 @@
     const close = rest ? hhmm(c.close_time) || '12:00' : specialClose.value;
     setError(specialError, '', [specialDate, specialOpen, specialClose]);
     if (!date) {
-      setError(specialError, '날짜를 넣어 주세요.', [specialDate]);
+      setError(specialError, '날짜를 입력해 주세요.', [specialDate]);
       specialDate.focus();
       return;
     }
     if (date < seoulToday()) {
-      setError(specialError, '지난 날짜는 넣을 수 없어요.', [specialDate]);
+      setError(specialError, '지난 날짜는 입력할 수 없어요.', [specialDate]);
       specialDate.focus();
       return;
     }
@@ -1352,14 +1518,15 @@
   // - 켜지면 처음 한 번 template 을 복사해 이벤트를 연결하고, 켜고 끌 때 문서에 넣거나 뺌
   // - att_admin_stats(p_from, p_to, p_group=null), att_admin_student_detail(p_id) 만 호출
   // ---------------------------------------------------------
-  const STATS_SORTS = ['present', 'name'];
+  const STATS_SORTS = ['grade', 'name', 'present'];
   let stats = null;         // 복사한 요소 묶음 (처음 켤 때 만듦)
   let statsData = null;     // att_admin_stats 응답
   let statsSeq = 0;
   let detailSeq = 0;
-  let statsPeriod = 'month'; // month | half | year | custom
+  let statsPeriod = 'year'; // year(기본) | half | month | custom(기간 설정). 버튼 순서도 같음 (사용자 결정 2026-12-25)
   let statsRange = null;     // [from, to] 'YYYY-MM-DD'
-  let statsSort = 'present';
+  // 학생별 기록 정렬. null = 기본 (학년 기능 켜짐 → 학년순, 꺼짐 → 이름순, 사용자 결정 2026-12-25)
+  let statsSort = null;
   // 날짜별 출석은 처음에 최근 DAYS_SHOWN 개만. 기간을 다시 불러오면 접힘
   const DAYS_SHOWN = 5;
   let daysOpen = false;
@@ -1384,6 +1551,9 @@
       perfectRows: q('perfect-rows'),
       msg: q('stats-msg'),
       range: q('stats-range'),
+      periodTitle: q('stats-period-title'),
+      basis: q('stats-basis'),
+      conditions: q('stats-conditions'),
       periods: [...frag.querySelectorAll('[data-period]')],
       custom: q('stats-custom'),
       customError: q('stats-custom-error'),
@@ -1431,7 +1601,7 @@
       const missing = [s.from, s.to].filter((i) => !i.value);
       setError(s.customError, '', [s.from, s.to]);
       if (missing.length) {
-        setError(s.customError, '시작 날짜와 끝 날짜를 모두 넣어 주세요.', missing);
+        setError(s.customError, '시작 날짜와 끝 날짜를 모두 입력해 주세요.', missing);
         missing[0].focus();
         return;
       }
@@ -1446,7 +1616,7 @@
 
     s.sorts.forEach((btn) => {
       btn.addEventListener('click', () => {
-        statsSort = STATS_SORTS.includes(btn.dataset.sort) ? btn.dataset.sort : 'present';
+        statsSort = STATS_SORTS.includes(btn.dataset.sort) ? btn.dataset.sort : null;
         renderStatsStudents();
       });
     });
@@ -1492,6 +1662,7 @@
       document.body.insertBefore(stats.perfectDialog, $('tpl-stats'));
       document.body.insertBefore(stats.dialog, $('tpl-stats'));
       stats.panel.hidden = currentTab() !== 'stats';
+      placeStatsGrade();
     } else if (!on && inDoc) {
       if (stats.dialog.open) stats.dialog.close();
       if (stats.perfectDialog.open) stats.perfectDialog.close();
@@ -1576,14 +1747,15 @@
     if (!stats) return;
     daysOpen = false;
     if (statsPeriod !== 'custom' || !statsRange) {
-      if (statsPeriod === 'custom') statsPeriod = 'month';
+      if (statsPeriod === 'custom') statsPeriod = 'year';
       statsRange = periodRange(statsPeriod);
     }
     syncPeriodButtons();
     const [from, to] = statsRange;
     stats.range.textContent = `${fullDate(from)} ~ ${fullDate(to)}`;
     const mine = ++statsSeq;
-    const res = await call('att_admin_stats', { p_from: from, p_to: to, p_group: null });
+    const group = groupsActive && statsGrade !== 'all' ? statsGrade : null;
+    const res = await call('att_admin_stats', { p_from: from, p_to: to, p_group: group });
     if (mine !== statsSeq || !document.contains(stats.panel)) return;
     if (!res.ok) {
       if (!res.auth) setMsg(stats.msg, res.message, true);
@@ -1702,8 +1874,8 @@
   function renderAbsent(list, weeks) {
     const w = Number(weeks) || 0;
     stats.absentDesc.textContent = w
-      ? `${w}주 이상 연속으로 빠진 학생이에요. 고른 기간과 상관없이 최근 예배부터 세요.`
-      : '연속으로 빠진 학생이에요. 고른 기간과 상관없이 최근 예배부터 세요.';
+      ? `${w}주 이상 연속으로 빠진 학생이에요.`
+      : '연속으로 빠진 학생이에요.'; // 기간과 상관없다는 안내는 기간 카드 안내 글에 있음
     const rows = stats.absentRows;
     rows.replaceChildren();
     if (list.length === 0) {
@@ -1729,17 +1901,30 @@
 
   // 통계 표의 이름 칸. 쉬는 중인 학생(is_active false)은 이름 옆에 학생 관리와 같은 회색 배지
   function statsNameCell(s) {
-    const th = el('th', 'att-table__name', s.name);
-    th.scope = 'row';
+    const th = nameCell(s);
     if (s.is_active === false) th.appendChild(el('span', 'att-badge att-admin__name-badge', '쉬는 중'));
     return th;
   }
 
-  // 학생별 기록: 출석순(출석 많은 순 → 이름) 또는 이름순
+  // 지금 쓰는 정렬. 학년순을 고른 채 학년 기능이 꺼지면 이름순으로 바꿈
+  function currentStatsSort() {
+    if (statsSort === 'grade' && !leadOn()) statsSort = 'name';
+    return statsSort || (leadOn() ? 'grade' : 'name');
+  }
+
+  // 학년 순서 (groups 는 sort_order 순). 학년이 없으면 맨 뒤
+  function gradeRank(s) {
+    const i = groups.findIndex((g) => g.id === s.group_id);
+    return i < 0 ? groups.length : i;
+  }
+
+  // 학생별 기록: 학년순(중1 → 고3, 학년 없음 맨 뒤, 같은 학년은 이름순), 이름순, 출석순(출석 많은 순 → 이름)
   function renderStatsStudents() {
     if (!stats) return;
+    const sort = currentStatsSort();
     stats.sorts.forEach((btn) => {
-      const on = btn.dataset.sort === statsSort;
+      if (btn.dataset.sort === 'grade') btn.hidden = !leadOn();
+      const on = btn.dataset.sort === sort;
       btn.setAttribute('aria-pressed', String(on));
       btn.classList.toggle('att-btn--primary', on);
       btn.classList.toggle('att-btn--secondary', !on);
@@ -1747,15 +1932,17 @@
 
     const list = statsData && Array.isArray(statsData.students) ? [...statsData.students] : [];
     const byName = (a, b) => String(a.name).localeCompare(String(b.name), 'ko');
-    if (statsSort === 'name') list.sort(byName);
+    if (sort === 'grade') list.sort((a, b) => gradeRank(a) - gradeRank(b) || byName(a, b));
+    else if (sort === 'name') list.sort(byName);
     else list.sort((a, b) => (Number(b.present) || 0) - (Number(a.present) || 0) || byName(a, b));
 
+    syncLeadHead(stats.rows);
     stats.count.textContent = statsData ? `${list.length}명` : '';
     const rows = stats.rows;
     rows.replaceChildren();
     if (!statsData) return;
     if (list.length === 0) {
-      emptyRow(rows, '등록된 학생이 없어요.', 6);
+      emptyRow(rows, leadOn() && statsGrade !== 'all' ? '고른 학년의 학생이 없어요.' : '등록된 학생이 없어요.', 6 + leadCols());
       return;
     }
     // 공통 --cols 칸: 라벨(목록 모양에서만 보임) + 값. 값이 없으면 "-"
@@ -1774,6 +1961,7 @@
       tdAct.appendChild(detailButton(s));
 
       tr.append(
+        ...leadCells(s),
         name,
         numCell('출석', `${p}회`),
         numCell('결석', `${a}회`),
@@ -1823,7 +2011,7 @@
   // att_admin_student_detail 은 전체 기록을 주므로 화면에서 거름 (출결은 연도별 관리, 사용자 결정 2026-12-24)
   async function openDetail(btn, s) {
     if (!stats) return;
-    const [from, to] = statsRange || periodRange(statsPeriod === 'custom' ? 'month' : statsPeriod);
+    const [from, to] = statsRange || periodRange(statsPeriod === 'custom' ? 'year' : statsPeriod);
     const mine = ++detailSeq;
     stats.detailTitle.textContent = `${s.name} 출석 기록`;
     stats.detailDesc.textContent = '불러오고 있어요.';
@@ -1838,7 +2026,7 @@
       stats.detailDesc.textContent = '';
       if (!res.auth) {
         stats.detailError.textContent = res.ok
-          ? '학생 정보를 찾을 수 없어요. 목록을 다시 불러와 주세요.'
+          ? '학생 정보를 찾을 수 없어요. 새로고침해 주세요.'
           : res.message;
       }
       return;
@@ -1875,6 +2063,318 @@
       stats.detailRows.appendChild(tr);
     });
   }
+
+  // ---------------------------------------------------------
+  // 학년 (그룹, 2차 기능 feature_groups). 관리자 화면에서만 보임
+  // - 꺼져 있으면 학년 고르기·이름 앞 학년·등록/수정의 학년 칸·학년 올리기를 문서에 만들지 않음
+  //   (켜고 끌 때 새로고침 없이 넣거나 뺌. 응답에 값이 없으면 꺼진 것으로 봄)
+  // - 학년 목록은 att_admin_groups() 를 sort_order 순으로. SQL 이 중1~고3 6개를 만들어 두고 화면에서 바꾸지 않음
+  // ---------------------------------------------------------
+  const GRADE_ORDER = ['중1', '중2', '중3', '고1', '고2', '고3']; // 학년 올리기 순서 (SQL 과 같음)
+  let groups = [];            // att_admin_groups 응답 (sort_order 순)
+  let groupsActive = false;   // 학년 화면을 쓰는 중인지 (스위치 켜짐)
+  let groupsSeq = 0;
+  let studentsGrade = 'all';  // 'all' | 'none' | group id
+  let todayGrade = 'all';     // 'all' | 'none' | group id
+  let statsGrade = 'all';     // 'all' | group id (서버 p_group 은 학년 하나만 받음)
+
+  function groupsOn() {
+    return !!(settings && settings.feature_groups === true);
+  }
+
+  function groupName(id) {
+    if (!groupsActive || !id) return '';
+    const g = groups.find((x) => x.id === id);
+    return g ? String(g.name) : '';
+  }
+
+  function matchGrade(s, value) {
+    if (value === 'all') return true;
+    if (value === 'none') return !s.group_id;
+    return s.group_id === value;
+  }
+
+  function gradeLabel(value) {
+    if (value === 'none') return '학년 없음';
+    return groupName(value) || '전체';
+  }
+
+  // 학년 칸 (공통 __lead): 그룹 기능이 켜졌을 때만 표 머리 "학년"과 행 맨 앞 칸을 만듦
+  // 넓은 화면(표)은 __lead 칸, 좁은 화면(목록)은 이름 칸 안 __lead-inline 이 보임 (공통 규칙)
+  function leadOn() {
+    return groupsActive && groups.length > 0;
+  }
+
+  function leadCols() {
+    return leadOn() ? 1 : 0;
+  }
+
+  function syncLeadHead(tbody) {
+    const table = tbody && tbody.closest('table');
+    const row = table && table.tHead && table.tHead.rows[0];
+    if (!row) return;
+    const th = row.querySelector('.att-table__lead');
+    if (leadOn() && !th) {
+      const head = el('th', 'att-table__lead', '학년');
+      head.scope = 'col';
+      row.prepend(head);
+    } else if (!leadOn() && th) {
+      th.remove();
+    }
+  }
+
+  function leadCells(s) {
+    return leadOn() ? [el('td', 'att-table__lead', groupName(s.group_id))] : [];
+  }
+
+  // 명단 이름 칸: 학년이 있으면 이름 앞에 학년 글자 (좁은 화면에서만 보임, "중2 홍길동")
+  function nameCell(s) {
+    const th = el('th', 'att-table__name');
+    th.scope = 'row';
+    const g = leadOn() ? groupName(s.group_id) : '';
+    if (g) th.appendChild(el('span', 'att-table__lead-inline', g));
+    th.appendChild(document.createTextNode(s.name));
+    return th;
+  }
+
+  // 학년 거르기 항목: 전체 + 학년 (거르기에는 "학년 없음"을 넣지 않음)
+  function filterItems() {
+    return [{ value: 'all', label: '전체' }, ...groups.map((g) => ({ value: g.id, label: String(g.name) }))];
+  }
+
+  // 학년 입력 항목: 학년 없음('') + 학년
+  function gradeItems() {
+    return [{ value: '', label: '학년 없음' }, ...groups.map((g) => ({ value: g.id, label: String(g.name) }))];
+  }
+
+  const studentsFilter = customSelect({ label: '학년', value: 'all', size: 'sm', inline: true, onChange: (v) => pickStudentsGrade(v) });
+  // 휴대폰은 이름 검색칸이 너무 좁아져(390에서 약 97px) 두 칸 모두 라벨 위로 (공통 예외 --stack-sm, 묶음 단위)
+  studentsFilter.field.classList.add('att-admin__grade-filter', 'att-field--stack-sm');
+  const studentsTool = el('div', 'att-admin__tool');
+  studentsTool.appendChild(studentsFilter.field);
+  const todayFilter = customSelect({ label: '학년', value: 'all', size: 'sm', inline: true, onChange: (v) => pickTodayGrade(v) });
+  todayFilter.field.classList.add('att-admin__grade-filter');
+  const todayTools = el('div', 'att-admin__head-tools');
+  todayTools.appendChild(todayFilter.field);
+  // 출석 통계 학년: 기간 카드 안 기간 버튼 줄 옆 (고르면 아래 통계가 모두 그 학년 기준)
+  const statsFilter = customSelect({ label: '학년', value: 'all', size: 'sm', inline: true, onChange: (v) => pickStatsGrade(v) });
+  statsFilter.field.classList.add('att-admin__grade-filter');
+
+  // 학생 등록·수정 학년 칸. 켜지면 이름 칸과 한 줄(.att-field-row: 태블릿 이상 2열, 휴대폰 위아래)
+  const addGrade = customSelect({ label: '학년', value: '' });
+  const addRow = el('div', 'att-field-row');
+  // 목록이 열린 동안만 창의 overflow 를 풀어 목록이 창 밖까지 보이게 함 (창 안 스크롤로 잘리지 않게)
+  const editGrade = customSelect({
+    label: '학년', value: '', onToggle: (open) => dialogEdit.classList.toggle('att-admin__menu-open', open),
+  });
+  const editRow = el('div', 'att-field-row');
+
+  function pairWithName(row, nameInput, gradeField) {
+    if (row.isConnected && row.contains(gradeField)) return;
+    const nameField = nameInput.closest('.att-field');
+    nameField.before(row);
+    row.append(nameField, gradeField);
+  }
+
+  function unpairName(row, nameInput, gradeField) {
+    if (row.isConnected) {
+      row.before(nameInput.closest('.att-field'));
+      row.remove();
+    }
+    gradeField.remove();
+  }
+
+  // 학년 올리기 카드·확인창 (template 을 한 번 복사해 둠)
+  const tplPromote = $('tpl-promote');
+  const promoteFrag = tplPromote.content.cloneNode(true);
+  const promoteCard = promoteFrag.querySelector('section');
+  const promoteDialog = promoteFrag.getElementById('dialog-promote');
+  const pq = (id) => promoteCard.querySelector(`#${id}`) || promoteDialog.querySelector(`#${id}`);
+  const promoteBtn = pq('btn-promote');
+  const promoteOk = pq('btn-promote-ok');
+  const promoteError = pq('promote-error');
+  wireDialog(promoteDialog);
+
+  function panelMsg() {
+    const tab = currentTab();
+    if (tab === 'students') return studentsMsg;
+    if (tab === 'settings') return settingsMsg;
+    if (tab === 'stats' && stats) return stats.msg;
+    return todayMsg;
+  }
+
+  async function loadGroups() {
+    const mine = ++groupsSeq;
+    const res = await call('att_admin_groups');
+    if (mine !== groupsSeq || !groupsActive) return;
+    if (!res.ok) {
+      if (!res.auth) setMsg(panelMsg(), res.message, true);
+      return;
+    }
+    groups = (Array.isArray(res.data) ? res.data : []).slice()
+      .sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0));
+    const exists = (v) => v === 'all' || groups.some((g) => g.id === v);
+    if (!exists(studentsGrade)) studentsGrade = 'all';
+    if (!exists(todayGrade)) todayGrade = 'all';
+    const statsLost = statsGrade !== 'all' && !groups.some((g) => g.id === statsGrade);
+    if (statsLost) statsGrade = 'all';
+    renderGroupUi();
+    if (statsLost && stats && statsData) loadStats();
+  }
+
+  function syncGroups() {
+    const on = groupsOn();
+    if (on === groupsActive) return;
+    groupsActive = on;
+    groupsSeq += 1;
+    groups = [];
+    if (on) {
+      loadGroups();
+      return;
+    }
+    const reloadStats = statsGrade !== 'all';
+    studentsGrade = 'all';
+    todayGrade = 'all';
+    statsGrade = 'all';
+    renderGroupUi();
+    if (reloadStats && stats && statsData) loadStats();
+  }
+
+  function pickStudentsGrade(v) {
+    studentsGrade = v;
+    renderStudents();
+  }
+
+  function pickTodayGrade(v) {
+    todayGrade = v;
+    if (today) renderToday(today);
+  }
+
+  function pickStatsGrade(v) {
+    statsGrade = v;
+    loadStats();
+  }
+
+  // 출석 통계 학년 셀렉트: 기간 카드 안 (통계와 학년이 둘 다 켜졌을 때만). 제목·안내도 같이 바꿈
+  function placeStatsGrade() {
+    if (!stats) return;
+    const on = groupsActive && groups.length > 0;
+    if (on && !statsFilter.field.isConnected) stats.conditions.appendChild(statsFilter.field);
+    if (!on) statsFilter.field.remove();
+    stats.periodTitle.textContent = on ? '기간 · 학년' : '기간';
+    stats.basis.textContent = on
+      ? '고른 기간과 학년 기준이에요. 장기 결석만 최근 예배부터 세요.'
+      : '고른 기간 기준이에요. 장기 결석만 최근 예배부터 세요.';
+  }
+
+  // 학년 화면을 넣거나 빼고 명단을 다시 그림
+  function renderGroupUi() {
+    const on = groupsActive && groups.length > 0;
+    if (on) {
+      studentsFilter.setOptions(filterItems(), studentsGrade);
+      todayFilter.setOptions(filterItems(), todayGrade);
+      statsFilter.setOptions(filterItems(), statsGrade);
+      addGrade.setOptions(gradeItems(), addGrade.value);
+      editGrade.setOptions(gradeItems(), editGrade.value);
+      if (!studentsTool.isConnected) search.closest('.att-field').before(studentsTool);
+      if (!todayTools.isConnected) $('today-list-title').after(todayTools);
+      pairWithName(addRow, addName, addGrade.field);
+      pairWithName(editRow, editName, editGrade.field);
+      if (!document.contains(promoteCard)) {
+        tplPromote.before(promoteCard);
+        document.body.appendChild(promoteDialog);
+      }
+    } else {
+      if (promoteDialog.open) promoteDialog.close();
+      [studentsFilter, todayFilter, statsFilter, addGrade, editGrade].forEach((c) => c.close());
+      unpairName(addRow, addName, addGrade.field);
+      unpairName(editRow, editName, editGrade.field);
+      addGrade.value = '';
+      [studentsTool, todayTools, promoteCard, promoteDialog].forEach((n) => n.remove());
+      $('today-count').textContent = '';
+    }
+    placeStatsGrade();
+    renderStudents();
+    if (today) renderToday(today);
+    if (stats) renderStatsStudents(); // 데이터가 없어도 머리 칸·학년순 버튼은 맞춤
+  }
+
+  // 학년 올리기: 최신 명단을 받아 지워질 고3과 학년별 인원을 보여 준 뒤 실행
+  function promoteRow(rows, head, text, badge) {
+    const tr = el('tr');
+    const th = el('th', 'att-table__name', head);
+    th.scope = 'row';
+    const td = el('td');
+    if (badge) td.appendChild(el('span', 'att-badge', badge));
+    else if (text) td.textContent = text; // 인원은 이름과 같은 줄 (보조 줄로 내리지 않음)
+    tr.append(th, td);
+    rows.appendChild(tr);
+  }
+
+  promoteBtn.addEventListener('click', () => {
+    if (isBusy(promoteBtn)) return;
+    withBusy(promoteBtn, '명단을 확인하고 있어요', async () => {
+      const res = await call('att_admin_students');
+      if (!res.ok) {
+        if (!res.auth) setMsg(studentsMsg, res.message, true);
+        return;
+      }
+      students = Array.isArray(res.data) ? res.data : [];
+      renderStudents();
+
+      const byName = new Map(groups.map((g) => [String(g.name), g.id]));
+      const ids = GRADE_ORDER.map((n) => byName.get(n));
+      const ready = ids.every(Boolean);
+      setError(promoteError, ready ? '' : '학년(중1~고3)이 모두 있어야 학년을 올릴 수 있어요.', []);
+      promoteOk.disabled = !ready;
+
+      const byKo = (a, b) => String(a.name).localeCompare(String(b.name), 'ko');
+      const leaving = ready ? students.filter((s) => s.group_id === ids[5]).sort(byKo) : [];
+      pq('promote-delete-title').textContent = `지워질 고3 학생 ${leaving.length}명`;
+      const delRows = pq('promote-delete-rows');
+      delRows.replaceChildren();
+      if (leaving.length === 0) {
+        const tr = el('tr');
+        const td = el('td', 'att-table__empty', '지울 고3 학생이 없어요.');
+        td.colSpan = 2;
+        tr.appendChild(td);
+        delRows.appendChild(tr);
+      }
+      leaving.forEach((s) => promoteRow(delRows, s.name, '', s.is_active === false ? '쉬는 중' : ''));
+
+      const moveRows = pq('promote-move-rows');
+      moveRows.replaceChildren();
+      let moving = 0;
+      for (let i = 4; i >= 0; i -= 1) {
+        const n = ready ? students.filter((s) => s.group_id === ids[i]).length : 0;
+        moving += n;
+        promoteRow(moveRows, `${GRADE_ORDER[i]} → ${GRADE_ORDER[i + 1]}`, `${n}명`);
+      }
+      pq('promote-move-title').textContent = `학년이 올라가는 학생 ${moving}명`;
+      const noGrade = students.filter((s) => !s.group_id).length;
+      pq('promote-none').textContent = noGrade
+        ? `학년이 없는 학생 ${noGrade}명은 그대로예요.`
+        : '학년이 없는 학생은 그대로예요.';
+      openDialog(promoteDialog, promoteBtn);
+    });
+  });
+
+  promoteOk.addEventListener('click', () => {
+    if (isBusy(promoteOk)) return;
+    withBusy(promoteOk, '올리고 있어요', async () => {
+      const res = await call('att_admin_promote_grades');
+      if (!res.ok) {
+        if (!res.auth) setError(promoteError, res.message, []);
+        return;
+      }
+      const d = res.data && typeof res.data === 'object' ? res.data : {};
+      promoteDialog.close();
+      setMsg(studentsMsg, `고3 ${Number(d.deleted) || 0}명을 지우고 ${Number(d.moved) || 0}명의 학년을 올렸어요.`);
+      await loadStudents();
+      loadGroups();
+    });
+  });
+
 
   // ---------------------------------------------------------
   // 시작

@@ -14,7 +14,7 @@
   const RETRY_SEC = 5;
   const QUIET = 4; // 조용한 영역 (모듈 수)
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  const OPEN_TITLE = '휴대폰 카메라로 QR을 비춰 주세요.';
+  const OPEN_TITLE = '휴대폰 카메라로 QR을 스캔해 주세요.';
 
   const els = {
     tablet: $('tablet'),

@@ -77,20 +77,20 @@ supabase/attendance.sql DB
 
 | 코드 | 화면 문구 |
 | --- | --- |
-| `qr_expired`, `ticket_expired` | 시간이 지났어요. 태블릿의 QR을 다시 스캔해 주세요. |
+| `qr_expired`, `ticket_expired` | 시간이 지났어요. QR을 다시 스캔해 주세요. |
 | `before` | 아직 출석 시간이 아니에요. {opens_at}부터 출석할 수 있어요. |
 | `ended`, `closed` | 오늘 출석이 끝났어요. 선생님께 말씀해 주세요. |
 | `rest`, `none` | 오늘은 출석이 없는 날이에요. |
 | `invalid` | 이름 또는 비밀번호를 확인해 주세요. 여러 번 틀렸다면 5분 뒤에 다시 시도하거나 선생님께 말씀해 주세요. |
-| `length` | 6자 이상 20자 이하로 입력해 주세요. |
-| `chars` | 띄어쓰기와 한글은 사용할 수 없어요. 영문, 숫자, 특수문자로 입력해 주세요. |
-| `mix` | 영문, 숫자, 특수문자를 하나씩은 꼭 넣어 주세요. |
-| `initial` | 처음 받은 비밀번호는 사용할 수 없어요. 새로운 비밀번호를 입력해 주세요. |
-| `same` | 지금 비밀번호와 다른 비밀번호를 입력해 주세요. |
+| `length` | 6~20자로 입력해 주세요. |
+| `chars` | 띄어쓰기와 한글은 사용할 수 없어요. 영문·숫자·특수문자만 사용할 수 있어요. |
+| `mix` | 영문·숫자·특수문자를 하나씩 포함해 주세요. |
+| `initial` | 처음 받은 비밀번호는 사용할 수 없어요. 다른 비밀번호를 입력해 주세요. |
+| `same` | 지금과 다른 비밀번호를 입력해 주세요. |
 | `tablet_key` | QR 화면 연결이 끊겼어요. 관리자 화면에서 QR 띄우기를 다시 눌러 주세요. |
 | `feature_off` | 지금은 볼 수 없는 페이지예요. |
 
-`#qr` 값 없이 학생 페이지를 열면 입력창 없이 "교회 태블릿의 QR을 스캔해 주세요."를 보여준다.
+`#qr` 값 없이 학생 페이지를 열면 입력창 없이 "태블릿의 QR을 스캔해 주세요."를 보여준다. 문구 전체 기준은 [.publish-kit/copy-review.md](.publish-kit/copy-review.md)(정중한 해요체 존댓말, 할 일은 "~해 주세요", 사용자 확정 2026-12-25).
 
 비밀번호 규칙
 
@@ -101,8 +101,8 @@ supabase/attendance.sql DB
 
 비밀번호 변경 입력창 아래 캡션 (항상 표시, 입력에 맞춰 지킨 항목을 표시)
 
-- 6자 이상 20자 이하
-- 영문, 숫자, 특수문자(예: ! @ # $)를 하나씩 넣기
+- 6~20자
+- 영문·숫자·특수문자(! @ # $ 등) 하나씩
 - 띄어쓰기와 한글은 사용할 수 없어요
 
 ### 관리자
@@ -112,7 +112,7 @@ supabase/attendance.sql DB
 | 공통 | `att_is_admin()`, `att_admin_settings()` |
 | 오늘의 출석 | `att_admin_today(p_date)`, `att_admin_set_record(p_session, p_student, p_present)`, `att_admin_extend(p_session, p_close_time)`, `att_admin_close(p_session)`, `att_admin_backup_today(p_session, p_on)` |
 | 학생 관리 | `att_admin_students()`, `att_admin_add_student(p_name, p_confirmed, p_group, p_rank_name_public)`, `att_admin_update_student(p_id, p_name, p_group, p_rank_name_public, p_is_active)`, `att_admin_reset_pin(p_id)`, `att_admin_delete_student(p_id)` |
-| 그룹 (2차) | `att_admin_groups()`, `att_admin_save_group(p_id, p_name, p_sort_order)`, `att_admin_delete_group(p_id)`, `att_admin_move_students(p_students, p_group)` |
+| 그룹 (2차) | `att_admin_groups()`, `att_admin_save_group(p_id, p_name, p_sort_order)`, `att_admin_delete_group(p_id)`, `att_admin_move_students(p_students, p_group)`, `att_admin_promote_grades()` (학년 올리기, `{deleted, moved}` 반환) |
 | 출석 통계 (2차) | `att_admin_stats(p_from, p_to, p_group)`, `att_admin_student_detail(p_id)` |
 | 출석 설정 | `att_admin_save_settings(p)`, `att_admin_save_special_day(p_date, p_is_rest, p_open, p_close)`, `att_admin_delete_special_day(p_date)`, `att_admin_connect_tablet()`, `att_admin_backup_qr(p_renew)` |
 
@@ -131,9 +131,9 @@ supabase/attendance.sql DB
 | --- | --- | --- |
 | `feature_student_status` | 꺼짐 | 학생 완료 화면의 출석 현황 보기 버튼과 현황 페이지 |
 | `feature_rank` | 꺼짐 | 현황 페이지의 순위. 현황 페이지가 켜져 있어야 보임. 당분간 쓰지 않을 예정이지만 지우지 않고 꺼 둔다. 학생 화면 순위는 시상대 모양(2위·1위·3위)으로 인원수와 출석 횟수만 보여 주고 이름은 보여 주지 않는다(사용자 결정 2026-12-24) |
-| `feature_admin_stats` | 꺼짐 | 관리자 메뉴의 출석 통계와 학생 상세. 출결은 연도별로 관리한다: 매년 1월 1일부터 출석 횟수를 0에서 다시 센다(사용자 확인), 지난 해 기록은 지우지 않고 남겨 둔다(고3 학년 올리기 삭제는 예외). 학생 화면 기간(이번 달·반기·올해)은 모두 그해 안에서만 센다(사용자 결정 2026-12-24) |
+| `feature_admin_stats` | 꺼짐 | 관리자 메뉴의 출석 통계와 학생 상세. 출결은 연도별로 관리한다: 매년 1월 1일부터 출석 횟수를 0에서 다시 센다(사용자 확인), 지난 해 기록은 지우지 않고 남겨 둔다(고3 학년 올리기 삭제는 예외). 학생 화면 기간(이번 달·반기·올해)은 모두 그해 안에서만 센다(사용자 결정 2026-12-24). 관리자 출석 통계 기간 버튼 순서는 올해(기본) · 반기 · 이번 달 · 기간 설정(사용자 결정 2026-12-25) |
 | `feature_special_days` | 꺼짐 | 출석 설정의 특정일 카드(평일 출석일 추가, 쉬는 주일). 평소에는 쓰지 않고 테스트·행사 때만 켠다. 꺼도 이미 저장한 특정일은 서버에서 그대로 동작한다. 화면에는 오늘 이후 특정일만 보인다(사용자 결정 2026-12-24) |
-| `feature_groups` | 꺼짐 | 그룹 관리와 그룹별 보기. 그룹은 학년으로 쓴다: 중1, 중2, 중3, 고1, 고2, 고3(이 순서). 켜면 출석 통계 학생별 기록 표의 첫 열에 학년을 넣는다. 학년 올리기(12월 마지막 예배 뒤 관리자가 직접 실행): 고3 학생은 청년부로 가므로 출석 기록까지 DB에서 삭제하고, 나머지는 한 학년씩 올린다. 실행 전에 삭제할 고3 이름과 학년별 인원을 보여 주고 다시 확인한다(사용자 결정 2026-12-24) |
+| `feature_groups` | 꺼짐 | 그룹 관리와 그룹별 보기. 출석 설정 화면의 스위치 이름은 "학년"(사용자 확정 2026-12-25). 그룹은 학년으로 쓴다: 중1, 중2, 중3, 고1, 고2, 고3(이 순서). 6개는 SQL이 만들어 두고 화면에서 이름 변경·추가·삭제는 하지 않는다. 켜면 학생 관리(등록·수정 때 학년 고르기, 명단에 학년, 학년별 거르기), 오늘의 출석(명단에 학년, 학년별 거르기), 출석 통계(학생별 기록 표 첫 열에 학년, 학년 고르기)에 학년이 나온다. 학년 없는 학생도 허용("학년 없음"). 학년은 관리자 화면에서만 보인다. 학생·태블릿 화면(index.html, status.html, qr.html)과 학생용 함수 응답에는 학년이나 그룹이 드러나지 않게 한다(학생 순위도 학년 구분 없이 전체 기준, 사용자 결정 2026-12-25). 학년 올리기(12월 마지막 예배 뒤 관리자가 직접 실행): 버튼은 학생 관리 화면 아래 카드. 고3 학생은 청년부로 가므로 쉬는 중인 학생까지 출석 기록과 함께 DB에서 삭제하고, 나머지는 한 학년씩 올린다. 실행 전에 삭제할 고3 이름과 학년별 인원을 보여 주고 다시 확인한다(사용자 결정 2026-12-24) |
 
 꺼진 메뉴는 CSS로 가리지 말고 화면에 만들지 않는다. 학생용 현황과 순위는 서버에서도 막혀 있다.
 
