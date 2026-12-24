@@ -129,3 +129,197 @@
     margin-top: sp(8);
   }
 }
+
+// =========================================================
+// 학생 출석 현황 (status.html, 2차 기능)
+// 학생 화면과 같은 머리·카드·글자 체계. 위에서부터 기간 → 내 기록 → 순위 → 월별 → 최근 예배
+// =========================================================
+.att-status {
+  // 카드·묶음 사이
+  > * + * {
+    margin-top: sp(6);
+  }
+
+  // 기간을 바꾸는 동안 아래 내용을 옅게
+  &.is-loading > :not(.att-status__period) {
+    opacity: 0.55;
+  }
+
+  > :not(.att-status__period) {
+    transition: opacity $duration-fast $easing-base;
+  }
+
+  &__range {
+    margin-top: sp(3);
+    color: $text-secondary;
+    @include type(caption, 500, 1.5);
+    text-align: center;
+  }
+
+  &__alert {
+    margin-top: sp(4);
+  }
+
+  // 카드 밖 묶음 제목 (내 기록). 카드 제목과 같은 글자
+  &__heading {
+    margin-bottom: sp(3);
+    @include type(subtitle, 700, 1.4);
+  }
+
+  // 내 기록 숫자 3칸 (출석, 결석, 출석률): 모든 폭에서 한 줄에 하나씩, 폭 꽉 차게
+  // 칸 안의 가로 배치(라벨 왼쪽, 값 오른쪽)는 공통 수식어 .att-stat--row 가 맡음 (requests/A09.md)
+  &__record {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: sp(2);
+  }
+
+  &__note {
+    margin-top: sp(3);
+    color: $text-tertiary;
+    @include type(small, 400, 1.5);
+  }
+
+  &__empty {
+    margin-top: sp(4);
+    color: $text-secondary;
+    @include type(body, 400, 1.6);
+  }
+}
+
+// 기간 고르기 (이번 달 / 반기 / 올해). 누른 버튼은 aria-pressed="true"
+.att-period {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: sp(1);
+  padding: sp(1);
+  border: $border-width solid $border-default;
+  border-radius: $radius-md;
+  background: $bg-surface;
+
+  &__item {
+    min-height: $control-height-sm;
+    border-radius: $radius-sm;
+    color: $text-secondary;
+    @include type(body, 600, 1.2);
+    transition: background-color $duration-fast $easing-base, color $duration-fast $easing-base;
+    @include focus-ring(0);
+
+    &:hover {
+      color: $text-primary;
+    }
+
+    &[aria-pressed='true'] {
+      background: $bg-info;
+      color: $text-link;
+    }
+
+    &[aria-disabled='true'] {
+      cursor: default;
+    }
+  }
+}
+
+// 출석 순위 (순위 기능이 켜져 있을 때만 JS 가 만듦). 이름은 보여주지 않음
+// "내 기록"과 같은 구조: 섹션 제목 → 내 순위 칸(att-stat--row) → 시상대
+.att-rank {
+  // 숫자 앞 "공동": 단위(att-stat__unit)와 같은 크기
+  &__tie {
+    margin-right: sp(1);
+    color: $text-secondary;
+    @include type(body, 600, 1.3);
+    letter-spacing: 0;
+  }
+}
+
+// 시상대: 가로 3칸, 보이는 순서 2위 · 1위 · 3위 (읽는 순서는 마크업대로 1 → 2 → 3)
+// 높이 1위 > 2위 > 3위, 아래끝 정렬, 아래 파랑 받침 선
+// 단상 폭은 모든 기기에서 고정, 시상대는 가운데. 받침 선은 시상대 폭(3칸 + 사이 간격)만큼
+.att-podium {
+  display: grid;
+  grid-template-columns: repeat(3, $podium-width);
+  align-items: end;
+  justify-content: center;
+  gap: sp(2);
+  width: max-content;
+  margin-top: sp(6);
+  margin-right: auto;
+  margin-left: auto;
+  border-bottom: $podium-base solid $border-podium-base;
+
+  &__item--1 {
+    order: 2;
+  }
+
+  &__item--2 {
+    order: 1;
+  }
+
+  &__item--3 {
+    order: 3;
+  }
+
+  &__look {
+    display: flex;
+    flex-direction: column;
+    gap: sp(2);
+    text-align: center;
+  }
+
+  // 단상 위 인원수
+  &__members {
+    @include type(body, 700, 1.4);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: sp(1);
+    padding-top: sp(3);
+    border-radius: $radius-md $radius-md 0 0;
+    // 유리 반사 덮개 (::before·::after 사용). 믹스인은 다른 속성 뒤에 둠
+    @include podium-glass;
+  }
+
+  &__place {
+    @include type(subtitle, 700, 1.2);
+    letter-spacing: -0.02em;
+  }
+
+  &__count {
+    @include type(small, 600, 1.5);
+    font-variant-numeric: tabular-nums;
+  }
+
+  // 단상: 1위 금, 2위 은, 3위 동 (금속 그라데이션 + 유리 반사, 글자색·그림자는 믹스인이 정함)
+  &__item--1 &__block {
+    height: $podium-height-1;
+    @include podium-metal(gold);
+  }
+
+  &__item--2 &__block {
+    height: $podium-height-2;
+    @include podium-metal(silver);
+  }
+
+  &__item--3 &__block {
+    height: $podium-height-3;
+    @include podium-metal(bronze);
+  }
+
+  // 서버 순위에 빠진 자리: 옅은 회색 단상에 "-"
+  // 회색 위 반사는 어색하므로 유리 덮개와 테두리 빛은 뺌
+  &__item.is-empty &__block {
+    background: $border-default;
+    color: $text-tertiary;
+    text-shadow: none;
+    box-shadow: none;
+
+    &::before,
+    &::after {
+      display: none;
+    }
+  }
+}

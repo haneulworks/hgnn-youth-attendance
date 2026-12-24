@@ -224,7 +224,7 @@
         <!-- 예배·출석 시간 -->
         <section class="att-card" aria-labelledby="time-title">
           <h3 class="att-card__title" id="time-title">예배와 출석 시간</h3>
-          <p class="att-card__desc">다음 예배부터 적용돼요. 오늘만 바꾸려면 '오늘의 출석'에서 바꿔요.</p>
+          <p class="att-card__desc">다음 예배부터 적용돼요. 오늘만 바꾸려면 <span class="att-nowrap">'오늘의 출석'에서</span> 바꿔요.</p>
 
           <form class="att-admin__form" id="form-time" novalidate>
             <div class="att-alert att-alert--error att-admin__alert" id="time-error" role="status" aria-live="polite"></div>
@@ -301,7 +301,7 @@
         <!-- 예비 QR (미리 인쇄용). 여기서 연 창에서만 새로 만들기 -->
         <section class="att-card" aria-labelledby="backup-card-title">
           <h3 class="att-card__title" id="backup-card-title">예비 QR</h3>
-          <p class="att-card__desc">QR 화면을 띄울 수 없는 날을 위해 미리 인쇄해 두세요. 쓰는 날에는 '오늘의 출석'에서 예비 QR 사용을 켜요.</p>
+          <p class="att-card__desc">QR 화면을 띄울 수 없는 날을 위해 미리 인쇄해 두세요. 쓰는 날에는 <span class="att-nowrap">'오늘의 출석'에서</span> 예비 QR 사용을 켜요.</p>
           <div class="att-admin__actions">
             <button class="att-btn att-btn--secondary" id="btn-settings-backup" type="button">예비 QR 보기</button>
           </div>
@@ -310,13 +310,13 @@
         <!-- 기능 노출 -->
         <section class="att-card" aria-labelledby="feature-title">
           <h3 class="att-card__title" id="feature-title">추가 기능</h3>
-          <p class="att-card__desc">누르면 바로 저장돼요. 지금은 모두 준비 중이에요.</p>
+          <p class="att-card__desc">누르면 바로 저장돼요. <span class="att-nowrap">'학생 화면'</span> 표시가 있는 기능은 켜면 학생에게 바로 보이고, <span class="att-nowrap">'준비 중'</span> 표시가 있는 기능은 아직 만들고 있어요.</p>
 
           <div class="att-admin__switches">
             <div class="att-switch">
               <input class="att-switch__input" type="checkbox" role="switch" id="feature-student-status" data-feature="feature_student_status" aria-describedby="feature-student-status-desc">
               <label class="att-switch__label" for="feature-student-status">
-                <span class="att-switch__text" data-name="학생 출석 현황">학생 출석 현황 <span class="att-badge att-admin__soon">준비 중</span></span>
+                <span class="att-switch__text" data-name="학생 출석 현황">학생 출석 현황 <span class="att-badge att-badge--info att-admin__name-badge">학생 화면</span></span>
                 <span class="att-switch__track" aria-hidden="true"></span>
               </label>
               <p class="att-switch__desc" id="feature-student-status-desc">출석을 마친 학생이 내 출석 기록을 볼 수 있어요.</p>
@@ -324,18 +324,18 @@
             <div class="att-switch">
               <input class="att-switch__input" type="checkbox" role="switch" id="feature-rank" data-feature="feature_rank" aria-describedby="feature-rank-desc">
               <label class="att-switch__label" for="feature-rank">
-                <span class="att-switch__text" data-name="출석 순위">출석 순위 <span class="att-badge att-admin__soon">준비 중</span></span>
+                <span class="att-switch__text" data-name="출석 순위">출석 순위 <span class="att-badge att-badge--info att-admin__name-badge">학생 화면</span></span>
                 <span class="att-switch__track" aria-hidden="true"></span>
               </label>
-              <p class="att-switch__desc" id="feature-rank-desc">출석을 많이 한 순서를 보여 줘요. '학생 출석 현황'도 켜야 보여요.</p>
+              <p class="att-switch__desc" id="feature-rank-desc">1~3위(공동 순위 포함)를 시상대 모양으로 보여 줘요. 이름 없이 인원과 출석 횟수만 나와요. <span class="att-nowrap">'학생 출석 현황'도</span> 켜야 보여요.</p>
             </div>
             <div class="att-switch">
               <input class="att-switch__input" type="checkbox" role="switch" id="feature-admin-stats" data-feature="feature_admin_stats" aria-describedby="feature-admin-stats-desc">
               <label class="att-switch__label" for="feature-admin-stats">
-                <span class="att-switch__text" data-name="출석 통계">출석 통계 <span class="att-badge att-admin__soon">준비 중</span></span>
+                <span class="att-switch__text" data-name="출석 통계">출석 통계</span>
                 <span class="att-switch__track" aria-hidden="true"></span>
               </label>
-              <p class="att-switch__desc" id="feature-admin-stats-desc">관리자 화면에서 주별 출석과 학생별 기록을 봐요.</p>
+              <p class="att-switch__desc" id="feature-admin-stats-desc">관리자 메뉴에 출석 통계가 생겨요. 날짜별 출석과 학생별 기록을 봐요.</p>
             </div>
             <div class="att-switch">
               <input class="att-switch__input" type="checkbox" role="switch" id="feature-groups" data-feature="feature_groups" aria-describedby="feature-groups-desc">
@@ -343,12 +343,21 @@
                 <span class="att-switch__text" data-name="그룹">그룹 <span class="att-badge att-admin__soon">준비 중</span></span>
                 <span class="att-switch__track" aria-hidden="true"></span>
               </label>
-              <p class="att-switch__desc" id="feature-groups-desc">학생을 반이나 조로 나누고, 그룹별 출석을 봐요.</p>
+              <p class="att-switch__desc" id="feature-groups-desc">학생을 학년별로 나누고, 학년별 출석을 봐요.</p>
+            </div>
+            <div class="att-switch">
+              <input class="att-switch__input" type="checkbox" role="switch" id="feature-special-days" data-feature="feature_special_days" aria-describedby="feature-special-days-desc">
+              <label class="att-switch__label" for="feature-special-days">
+                <span class="att-switch__text" data-name="특정일">특정일</span>
+                <span class="att-switch__track" aria-hidden="true"></span>
+              </label>
+              <p class="att-switch__desc" id="feature-special-days-desc">이 화면 아래에 특정일 카드가 생겨요. 테스트하거나 출석 시간이 다른 날에만 켜요.</p>
             </div>
           </div>
         </section>
 
-        <!-- 특정일 -->
+        <!-- 특정일 (feature_special_days). 켜졌을 때만 JS 가 꺼내 이 template 앞에 넣음. 꺼지면 빼냄 -->
+        <template id="tpl-special">
         <section class="att-card" aria-labelledby="special-title">
           <h3 class="att-card__title" id="special-title">특정일</h3>
           <p class="att-card__desc">출석을 쉬는 날이나 시간이 다른 날을 정해요. 예배 요일이 아니어도 돼요.</p>
@@ -390,6 +399,7 @@
             <tbody id="special-rows"></tbody>
           </table>
         </section>
+        </template>
       </section>
     </div>
   </main>
@@ -469,6 +479,149 @@
     <button class="att-btn att-btn--primary" id="btn-backup-print" type="button">인쇄하기</button>
   </div>
 </dialog>
+
+<!-- A10 출석 통계 (2차 기능). feature_admin_stats 가 켜졌을 때만 JS 가 꺼내 문서에 넣음
+     (패널은 오늘의 출석 뒤, 학생 상세 창은 body 끝). 꺼지면 다시 빼냄 -->
+<template id="tpl-stats">
+  <section class="att-admin__panel" id="panel-stats" data-panel="stats" aria-labelledby="stats-title" hidden>
+    <h2 class="sr-only" id="stats-title" tabindex="-1">출석 통계</h2>
+
+    <div class="att-alert att-alert--info" id="stats-msg" role="status" aria-live="polite"></div>
+
+    <!-- 기간·요약 숫자 -->
+    <section class="att-card" aria-labelledby="stats-period-title">
+      <h3 class="att-card__title" id="stats-period-title">기간</h3>
+      <p class="att-admin__sub"><span class="att-admin__time" id="stats-range"></span></p>
+
+      <div class="att-admin__periods" role="group" aria-label="기간 고르기">
+        <button class="att-btn att-btn--secondary att-btn--sm" type="button" data-period="month" aria-pressed="false">이번 달</button>
+        <button class="att-btn att-btn--secondary att-btn--sm" type="button" data-period="half" aria-pressed="false">반기</button>
+        <button class="att-btn att-btn--secondary att-btn--sm" type="button" data-period="year" aria-pressed="false">올해</button>
+        <button class="att-btn att-btn--secondary att-btn--sm" type="button" data-period="custom" aria-pressed="false" aria-controls="stats-custom">직접 고르기</button>
+      </div>
+
+      <form class="att-admin__range" id="stats-custom" novalidate hidden>
+        <div class="att-alert att-alert--error att-admin__alert" id="stats-custom-error" role="status" aria-live="polite"></div>
+        <div class="att-field-row">
+          <div class="att-field">
+            <label class="att-field__label" for="stats-from">시작 날짜</label>
+            <input class="att-field__input" id="stats-from" type="date" aria-describedby="stats-custom-error" required>
+          </div>
+          <div class="att-field">
+            <label class="att-field__label" for="stats-to">끝 날짜</label>
+            <input class="att-field__input" id="stats-to" type="date" aria-describedby="stats-custom-error" required>
+          </div>
+        </div>
+        <div class="att-admin__actions">
+          <button class="att-btn att-btn--primary" id="btn-stats-custom" type="submit">이 기간 보기</button>
+        </div>
+      </form>
+
+      <p class="att-admin__empty" id="stats-empty" hidden>이 기간에 마감된 예배가 없어요.</p>
+
+      <dl class="att-stats att-admin__stats" id="stats-summary" hidden>
+        <div class="att-stat"><dt class="att-stat__label">예배 횟수</dt><dd class="att-stat__value"><span id="stats-sessions">0</span><span class="att-stat__unit">회</span></dd></div>
+        <div class="att-stat"><dt class="att-stat__label">평균 출석 인원</dt><dd class="att-stat__value"><span id="stats-avg">0</span><span class="att-stat__unit">명</span></dd></div>
+        <div class="att-stat"><dt class="att-stat__label">평균 출석률</dt><dd class="att-stat__value"><span id="stats-rate">0</span><span class="att-stat__unit" id="stats-rate-unit">%</span></dd></div>
+        <!-- 개근 1명 이상이면 JS 가 숫자 아래에 dd.att-admin__stat-more("명단 보기" 글자 버튼)를 넣음 -->
+        <div class="att-stat"><dt class="att-stat__label">개근</dt><dd class="att-stat__value" id="stats-perfect-value"><span id="stats-perfect">0</span><span class="att-stat__unit">명</span></dd></div>
+      </dl>
+
+      <p class="att-admin__note">마감한 예배만 세요. 출석률은 출석과 결석을 더한 횟수 가운데 출석한 비율이에요.</p>
+    </section>
+
+    <!-- 날짜별 출석, 월별 평균 (PC 에서는 나란히) -->
+    <div class="att-admin__stats-cols" id="stats-charts" hidden>
+      <section class="att-card" aria-labelledby="stats-days-title">
+        <h3 class="att-card__title" id="stats-days-title">날짜별 출석</h3>
+        <ol class="att-admin__bars" id="stats-days"></ol>
+      </section>
+
+      <section class="att-card" aria-labelledby="stats-months-title">
+        <h3 class="att-card__title" id="stats-months-title">월별 평균 출석 인원</h3>
+        <ol class="att-admin__bars" id="stats-months"></ol>
+      </section>
+    </div>
+
+    <!-- 장기 결석 (기간과 상관없음) -->
+    <section class="att-card" aria-labelledby="stats-absent-title">
+      <h3 class="att-card__title" id="stats-absent-title">장기 결석</h3>
+      <p class="att-card__desc" id="stats-absent-desc"></p>
+      <table class="att-table att-admin__table">
+        <caption>장기 결석 학생</caption>
+        <thead>
+          <tr><th scope="col">이름</th><th scope="col">연속 결석</th><th scope="col"><span class="sr-only">자세히</span></th></tr>
+        </thead>
+        <tbody id="stats-absent-rows"></tbody>
+      </table>
+    </section>
+
+    <!-- 학생별 기록 -->
+    <section class="att-card" aria-labelledby="stats-students-title">
+      <div class="att-admin__card-head">
+        <h3 class="att-card__title" id="stats-students-title">학생별 기록 <span class="att-admin__count" id="stats-students-count"></span></h3>
+        <div class="att-admin__sort" role="group" aria-label="정렬">
+          <button class="att-btn att-btn--secondary att-btn--sm" type="button" data-sort="present" aria-pressed="false">출석순</button>
+          <button class="att-btn att-btn--secondary att-btn--sm" type="button" data-sort="name" aria-pressed="false">이름순</button>
+        </div>
+      </div>
+      <p class="att-card__desc">고른 기간의 기록이에요.</p>
+      <!-- 공통 --cols: PC 는 칸마다(이름이 남는 폭, 숫자 칸은 같은 폭), 휴대폰·태블릿은 한 줄 글자.
+           그룹(학년)을 켜면 이름 앞에 칸을 더할 수 있음 -->
+      <table class="att-table att-table--cols att-admin__table">
+        <caption>학생별 출석 기록</caption>
+        <thead>
+          <tr>
+            <th scope="col">이름</th>
+            <th class="att-table__num" scope="col">출석</th>
+            <th class="att-table__num" scope="col">결석</th>
+            <th class="att-table__num" scope="col">출석률</th>
+            <th class="att-table__num" scope="col">마지막 출석</th>
+            <th class="att-table__actions" scope="col"><span class="sr-only">자세히</span></th>
+          </tr>
+        </thead>
+        <tbody id="stats-students-rows"></tbody>
+      </table>
+    </section>
+  </section>
+
+  <!-- 개근 학생 명단 (고른 기간에 출석 1회 이상, 결석 0회) -->
+  <dialog class="att-dialog" id="dialog-perfect" aria-labelledby="perfect-title" aria-describedby="perfect-desc">
+    <h2 class="att-dialog__title" id="perfect-title" tabindex="-1" autofocus></h2>
+    <p class="att-dialog__desc" id="perfect-desc"></p>
+    <div class="att-dialog__body">
+      <table class="att-table">
+        <caption>개근 학생</caption>
+        <thead>
+          <tr><th scope="col">이름</th><th scope="col">출석</th><th scope="col"><span class="sr-only">자세히</span></th></tr>
+        </thead>
+        <tbody id="perfect-rows"></tbody>
+      </table>
+    </div>
+    <div class="att-dialog__actions">
+      <button class="att-btn att-btn--secondary" type="button" data-dialog-cancel>닫기</button>
+    </div>
+  </dialog>
+
+  <!-- 학생 상세: 날짜별 기록 -->
+  <dialog class="att-dialog" id="dialog-detail" aria-labelledby="detail-title" aria-describedby="detail-desc">
+    <h2 class="att-dialog__title" id="detail-title" tabindex="-1" autofocus></h2>
+    <p class="att-dialog__desc" id="detail-desc"></p>
+    <div class="att-dialog__body">
+      <div class="att-alert att-alert--error" id="detail-error" role="status" aria-live="polite"></div>
+      <table class="att-table" id="detail-table" hidden>
+        <caption>날짜별 출석 기록</caption>
+        <thead>
+          <tr><th scope="col">날짜</th><th scope="col">상태</th><th scope="col">방법 · 시각</th></tr>
+        </thead>
+        <tbody id="detail-rows"></tbody>
+      </table>
+    </div>
+    <div class="att-dialog__actions">
+      <button class="att-btn att-btn--secondary" type="button" data-dialog-cancel>닫기</button>
+    </div>
+  </dialog>
+</template>
 
 <script src="../resource/js/config.js"></script>
 <script src="../resource/js/api.js"></script>

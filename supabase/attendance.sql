@@ -59,6 +59,9 @@ create table if not exists public.attendance_settings (
 -- 공통 초기 비밀번호. 저장소가 공개되어 있으므로 값은 이 파일에 적지 않고 맨 아래 안내대로 따로 저장
 alter table public.attendance_settings
   add column if not exists initial_pin text check (initial_pin ~ '^[0-9]{6}$');
+-- 관리자: 출석 설정의 특정일 카드 (평소 꺼 둠, 테스트·행사 때만 켬. 사용자 결정 2026-12-24)
+alter table public.attendance_settings
+  add column if not exists feature_special_days boolean not null default false;
 insert into public.attendance_settings (id) values (1) on conflict (id) do nothing;
 
 -- 그룹
@@ -303,6 +306,25 @@ language sql stable set search_path = '' as $$
       on s.id = r.session_id and s.finalized_at is not null and not s.is_rest
      and s.service_date between p_from and p_to
     where st.is_active
+    group by st.id
+  )
+  select id, p, a, lp, case when p > 0 then (dense_rank() over (order by p desc))::integer end from t;
+$$;
+
+-- 관리자 통계용: 쉬는 중인 학생까지 모두 셈 (학생 화면 순위는 위 student_totals 그대로)
+create or replace function attendance_private.admin_student_totals(p_from date, p_to date)
+returns table (student_id uuid, present_count integer, absent_count integer, last_present date, rank_no integer)
+language sql stable set search_path = '' as $$
+  with t as (
+    select st.id,
+      (count(*) filter (where r.status = 'present' and s.id is not null))::integer as p,
+      (count(*) filter (where r.status = 'absent' and s.id is not null))::integer as a,
+      max(s.service_date) filter (where r.status = 'present') as lp
+    from public.students st
+    left join public.attendance_records r on r.student_id = st.id
+    left join public.attendance_sessions s
+      on s.id = r.session_id and s.finalized_at is not null and not s.is_rest
+     and s.service_date between p_from and p_to
     group by st.id
   )
   select id, p, a, lp, case when p > 0 then (dense_rank() over (order by p desc))::integer end from t;
@@ -761,11 +783,11 @@ begin
        group by s.id) x;
 
   select coalesce(jsonb_agg(jsonb_build_object(
-           'id', st.id, 'name', st.name, 'group_id', st.group_id, 'rank', t.rank_no,
+           'id', st.id, 'name', st.name, 'group_id', st.group_id, 'is_active', st.is_active, 'rank', t.rank_no,
            'present', t.present_count, 'absent', t.absent_count, 'last_present', t.last_present,
            'rate', round(100.0 * t.present_count / nullif(t.present_count + t.absent_count, 0)))
            order by t.rank_no nulls last, st.name), '[]') into v_students
-    from attendance_private.student_totals(p_from, p_to) t join public.students st on st.id = t.student_id
+    from attendance_private.admin_student_totals(p_from, p_to) t join public.students st on st.id = t.student_id
    where p_group is null or st.group_id = p_group;
 
   -- 연속 결석은 선택한 기간과 관계없이 최근 예배부터 셈
@@ -842,7 +864,8 @@ begin
     feature_student_status = coalesce((p ->> 'feature_student_status')::boolean, feature_student_status),
     feature_rank           = coalesce((p ->> 'feature_rank')::boolean, feature_rank),
     feature_admin_stats    = coalesce((p ->> 'feature_admin_stats')::boolean, feature_admin_stats),
-    feature_groups         = coalesce((p ->> 'feature_groups')::boolean, feature_groups)
+    feature_groups         = coalesce((p ->> 'feature_groups')::boolean, feature_groups),
+    feature_special_days   = coalesce((p ->> 'feature_special_days')::boolean, feature_special_days)
   where id = 1;
 exception when check_violation then
   raise exception '설정 값을 확인해 주세요. 출석 시작은 종료보다 빨라야 하고, 초기 비밀번호는 숫자 6자리여야 합니다.';

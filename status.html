@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f3f6f9">
+<title>내 출석 현황 · 청소년부 출석</title>
+<link rel="icon" href="resource/img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="resource/img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="resource/img/apple-touch-icon.png">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-gov-dynamic-subset.min.css">
+<link rel="stylesheet" href="resource/css/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">본문 바로가기</a>
+
+<div class="att-page">
+  <header class="att-head">
+    <p class="att-head__brand">향기나는교회 청소년부</p>
+    <h1 class="att-head__title">내 출석 현황</h1>
+    <p class="att-head__date" id="today"></p>
+  </header>
+
+  <main class="att-page__main" id="main">
+    <!-- 불러오는 중 -->
+    <section class="att-card att-notice" id="view-loading" aria-labelledby="loading-title">
+      <span class="att-notice__mark" aria-hidden="true"></span>
+      <h2 class="att-notice__title" id="loading-title" role="status">출석 현황을 불러오고 있어요.</h2>
+    </section>
+
+    <!-- 볼 수 없을 때 (기능 꺼짐, 티켓 없음·만료, 연결 실패) -->
+    <section class="att-card att-notice" id="view-notice" aria-labelledby="notice-title" hidden>
+      <span class="att-notice__mark" aria-hidden="true"></span>
+      <div role="status">
+        <h2 class="att-notice__title" id="notice-title"></h2>
+        <p class="att-notice__desc" id="notice-desc"></p>
+      </div>
+    </section>
+
+    <!-- 출석 현황 -->
+    <div class="att-status" id="view-status" hidden>
+      <div class="att-status__period">
+        <div class="att-period" role="group" aria-label="기간" id="period-group">
+          <button class="att-period__item" type="button" data-period="month" aria-pressed="false">이번 달</button>
+          <button class="att-period__item" type="button" data-period="half" aria-pressed="false">반기</button>
+          <button class="att-period__item" type="button" data-period="year" aria-pressed="false">올해</button>
+        </div>
+        <p class="att-status__range" id="period-range" role="status"></p>
+        <div class="att-alert att-alert--error att-status__alert" id="status-error" role="status" aria-live="polite"></div>
+      </div>
+
+      <!-- 내 기록 -->
+      <section class="att-status__section" aria-labelledby="record-title">
+        <h2 class="att-status__heading" id="record-title">내 기록</h2>
+        <dl class="att-status__record">
+          <div class="att-stat att-stat--row"><dt class="att-stat__label">출석</dt><dd class="att-stat__value"><span id="stat-present"></span><span class="att-stat__unit">회</span></dd></div>
+          <div class="att-stat att-stat--row"><dt class="att-stat__label">결석</dt><dd class="att-stat__value"><span id="stat-absent"></span><span class="att-stat__unit">회</span></dd></div>
+          <div class="att-stat att-stat--row"><dt class="att-stat__label">출석률</dt><dd class="att-stat__value"><span id="stat-rate"></span><span class="att-stat__unit" id="stat-rate-unit">%</span></dd></div>
+        </dl>
+      </section>
+
+      <!-- 순위: 순위 기능이 켜져 있을 때만 status.js 가 이 자리에 만듦 -->
+      <div id="rank-slot" hidden></div>
+    </div>
+
+    <p class="att-page__foot" data-foot="status" hidden>기록은 선생님이 그날 출석을 마감한 뒤에 반영돼요.<br>출석 후 10분 동안 볼 수 있어요.</p>
+  </main>
+</div>
+
+<script src="resource/js/config.js"></script>
+<script src="resource/js/api.js"></script>
+<script src="resource/js/status.js"></script>
+</body>
+</html>

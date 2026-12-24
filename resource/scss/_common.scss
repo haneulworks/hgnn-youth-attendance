@@ -16,6 +16,11 @@ body {
   @include sr-only;
 }
 
+// 문장 안 기능 이름('학생 출석 현황' 등)이 좁은 화면에서 중간에 끊기지 않게 묶음
+.att-nowrap {
+  white-space: nowrap;
+}
+
 // 본문 바로가기
 .skip-link {
   position: absolute;

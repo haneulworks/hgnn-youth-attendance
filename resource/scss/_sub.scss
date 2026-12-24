@@ -274,6 +274,8 @@
   // 탭 아래 각 화면: 카드 사이 간격
   &__panel {
     display: grid;
+    // 카드가 안쪽 내용(가로 스크롤 묶음 등) 폭만큼 넓어지지 않게
+    grid-template-columns: minmax(0, 1fr);
     gap: sp(5);
     margin-top: sp(6);
 
@@ -527,6 +529,147 @@
 
   &__qr-dots {
     fill: $color-gray-900;
+  }
+
+  // ---------------------------------------------------------
+  // 출석 통계 (A10, 2차 기능)
+  // ---------------------------------------------------------
+  // 기간 고르기·정렬 버튼 묶음 (고른 버튼은 JS 가 att-btn--primary + aria-pressed)
+  // 기간 버튼은 한 줄 유지, 넘치면 가로 스크롤 (사용자 결정 2026-12-24)
+  // - 포커스 테두리(3px + 간격 3px)가 잘리지 않게 안쪽 여백 sp(2), 바깥은 같은 만큼 당겨 자리는 그대로
+  //   (위 sp(5) = sp(3) + sp(2), 아래 여백 sp(2)는 스크롤바 자리로도 씀)
+  // - 버튼 글자는 줄바꿈하지 않고(상속), 버튼은 줄어들지 않음
+  &__periods {
+    display: flex;
+    gap: sp(2);
+    margin: sp(3) (-(sp(2))) (-(sp(2)));
+    padding: sp(2);
+    overflow-x: auto;
+    scroll-padding-inline: sp(2);
+    white-space: nowrap;
+
+    > * {
+      flex: none;
+    }
+  }
+
+  &__sort {
+    display: flex;
+    flex-wrap: wrap;
+    gap: sp(2);
+  }
+
+  // 직접 고르기: 시작·끝 날짜
+  &__range {
+    margin-top: sp(5);
+  }
+
+  // 날짜별 출석·월별 평균: PC 에서 두 카드를 나란히
+  &__stats-cols {
+    display: grid;
+    gap: sp(5);
+
+    @include from($bp-tablet) {
+      gap: sp(6);
+    }
+
+    @include from($bp-pc) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+    }
+  }
+
+  // 가로 막대 목록
+  // - bp-sm: 윗줄 [이름 … 숫자], 아랫줄 막대
+  // - bp-md 이상: [이름 | 막대 | 숫자] 한 줄, 줄마다 칸 폭을 맞춤(subgrid)
+  &__bars {
+    display: grid;
+    gap: sp(4);
+    margin-top: sp(5);
+
+    @include from($bp-tablet) {
+      grid-template-columns: max-content minmax(0, 1fr) max-content;
+      column-gap: sp(4);
+      row-gap: sp(3);
+    }
+  }
+
+  &__bar-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'label value'
+      'bar bar';
+    align-items: center;
+    gap: sp(2) sp(3);
+
+    @include from($bp-tablet) {
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+      grid-template-areas: 'label bar value';
+    }
+  }
+
+  &__bar-label {
+    grid-area: label;
+    @include type(caption, 600, 1.4);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__bar-value {
+    grid-area: value;
+    color: $text-secondary;
+    @include type(caption, 500, 1.4);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  // 막대: <progress> (장식, aria-hidden). 바탕은 연한 선 색, 채운 부분은 파랑
+  &__bar {
+    grid-area: bar;
+    display: block;
+    width: 100%;
+    height: sp(2);
+    border: 0;
+    border-radius: $radius-full;
+    background: $border-default;
+    color: $color-primary;
+    overflow: hidden;
+    appearance: none;
+
+    &::-webkit-progress-bar {
+      border-radius: $radius-full;
+      background: $border-default;
+    }
+
+    &::-webkit-progress-value {
+      border-radius: $radius-full;
+      background: $color-primary;
+    }
+
+    &::-moz-progress-bar {
+      border-radius: $radius-full;
+      background: $color-primary;
+    }
+  }
+
+  // 개근 칸 숫자 아래 "명단 보기" 글자 버튼 줄 (dd)
+  // 글자 버튼 안쪽 여백(sp(3))만큼 왼쪽으로 당겨 글자를 라벨·숫자와 맞추고,
+  // 아래도 같은 만큼 당겨 칸이 너무 길어지지 않게 함
+  &__stat-more {
+    margin: sp(1) 0 (-(sp(3))) (-(sp(3)));
+  }
+
+  // 목록 아래 "전체 보기/접기" 글자 버튼 줄 (날짜별 출석, 지난 특정일)
+  // 글자 시작을 목록 글자에 맞추고, 버튼 터치 높이만큼 카드 아래 여백과 겹침
+  &__more {
+    margin: sp(3) 0 (-(sp(3))) (-(sp(3)));
+  }
+
+  // 이름 옆 배지: 통계 표 "쉬는 중", 추가 기능 스위치 "학생 화면"
+  &__name-badge {
+    margin-left: sp(2);
+    vertical-align: middle;
   }
 }
 

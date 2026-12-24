@@ -1,10 +1,12 @@
 /* =========================================================
-   관리자: 로그인, 오늘의 출석, 학생 관리, 출석 설정 (admin/index.html)
+   관리자: 로그인, 오늘의 출석, 출석 통계(2차), 학생 관리, 출석 설정 (admin/index.html)
    - supabase-js 이메일 로그인. 관리자 함수는 sb.rpc() 로만 호출 (테이블 직접 조회 안 함)
    - 서버 문구(error.message)는 그대로 알림에 보여줌. 권한 오류·세션 만료면 로그인 화면으로
    - 학생 이름, 서버 문구는 textContent 로만 넣음 (innerHTML 안 씀)
    - 태블릿 키, 예비 QR 값, 초기 비밀번호는 저장하지 않고 콘솔에도 출력하지 않음
-   - 2차 기능(출석 통계, 그룹, 순위 이름 공개) 화면은 만들지 않음
+   - 출석 통계는 feature_admin_stats 가 켜졌을 때만 template 에서 꺼내 탭·패널을 만듦 (꺼지면 빼냄)
+   - 출석 설정의 특정일 카드도 feature_special_days 가 켜졌을 때만 template 에서 꺼내 넣음
+   - 2차 기능 중 그룹, 순위 이름 공개 화면은 만들지 않음
 ========================================================= */
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -170,16 +172,20 @@
   // 로그아웃하거나 권한이 없을 때: 받아 둔 내용을 모두 지움
   function clearAll() {
     settings = null;
+    syncStats();
+    syncSpecial();
     today = null;
     resetTodayAuto();
     students = [];
     closeAllDialogs();
-    ['today-rows', 'students-rows', 'special-rows', 'unclosed-dates', 'today-tools'].forEach((id) => $(id).replaceChildren());
+    ['today-rows', 'students-rows', 'unclosed-dates', 'today-tools'].forEach((id) => $(id).replaceChildren());
+    specialRows.replaceChildren();
     $('set-pin').value = '';
     setSecretVisible($('form-pin').querySelector('[data-secret-toggle]'), $('set-pin'), false);
     ['today-msg', 'students-msg', 'settings-msg'].forEach((id) => setMsg($(id), ''));
     $('form-add').reset();
-    $('form-special').reset();
+    formSpecial.reset();
+    setError(specialError, '', [specialDate, specialOpen, specialClose]);
     $('students-search').value = '';
   }
 
@@ -261,14 +267,17 @@
   // ---------------------------------------------------------
   // 탭 (#today, #students, #settings). 새로고침해도 주소로 유지
   // ---------------------------------------------------------
+  // #stats 는 출석 통계가 켜져 있을 때만. 꺼져 있으면 오늘의 출석
   function currentTab() {
     const name = location.hash.slice(1);
+    if (name === 'stats') return statsOn() ? 'stats' : 'today';
     return TABS.includes(name) ? name : 'today';
   }
 
   function route(moveFocus) {
     if (!signedIn) return;
     const tab = currentTab();
+    if (location.hash === '#stats' && tab !== 'stats') history.replaceState(null, '', '#today');
     document.querySelectorAll('[data-tab]').forEach((a) => {
       if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
@@ -280,6 +289,7 @@
     else scheduleAuto(); // 다른 탭이면 자동 갱신 멈춤
     if (tab === 'students') loadStudents();
     if (tab === 'settings') loadSettings(true);
+    if (tab === 'stats') loadStats();
   }
 
   window.addEventListener('hashchange', () => route(true));
@@ -298,17 +308,19 @@
     document.querySelectorAll('dialog[open]').forEach((d) => d.close());
   }
 
-  document.querySelectorAll('dialog').forEach((dialog) => {
+  // 나중에 문서에 넣는 창(출석 통계의 학생 상세)도 같은 방식으로 연결
+  function wireDialog(dialog) {
     dialog.addEventListener('close', () => {
       const opener = openers.get(dialog);
       openers.delete(dialog);
       if (opener && document.contains(opener) && typeof opener.focus === 'function') opener.focus();
     });
-  });
+    dialog.querySelectorAll('[data-dialog-cancel]').forEach((btn) => {
+      btn.addEventListener('click', () => dialog.close());
+    });
+  }
 
-  document.querySelectorAll('[data-dialog-cancel]').forEach((btn) => {
-    btn.addEventListener('click', () => btn.closest('dialog').close());
-  });
+  document.querySelectorAll('dialog').forEach(wireDialog);
 
   // 묻고 확인하면 true
   const dialogConfirm = $('dialog-confirm');
@@ -1076,6 +1088,8 @@
     if (fill) setPin.value = typeof c.initial_pin === 'string' ? c.initial_pin : '';
     delete c.initial_pin;
     settings = c;
+    syncStats();
+    syncSpecial();
   }
 
   async function loadSettings(fill) {
@@ -1107,10 +1121,9 @@
       input.checked = !!c[input.dataset.feature];
     });
 
-    const sp = $('special-date');
-    sp.min = seoulToday();
-    if (!$('special-open').value) $('special-open').value = hhmm(c.open_time);
-    if (!$('special-close').value) $('special-close').value = hhmm(c.close_time);
+    specialDate.min = seoulToday();
+    if (!specialOpen.value) specialOpen.value = hhmm(c.open_time);
+    if (!specialClose.value) specialClose.value = hhmm(c.close_time);
   }
 
   async function saveSettings(patch) {
@@ -1193,22 +1206,41 @@
         return;
       }
       if (settings) settings[key] = on;
+      if (key === 'feature_admin_stats') syncStats();
+      if (key === 'feature_special_days') syncSpecial();
       const name = input.parentElement.querySelector('.att-switch__text').dataset.name;
       setMsg(settingsMsg, `${name} 기능을 ${on ? '켰어요' : '껐어요'}.`);
       input.focus();
     });
   });
 
-  // 특정일
-  const formSpecial = $('form-special');
-  const specialDate = $('special-date');
-  const specialRest = $('special-rest');
-  const specialOpen = $('special-open');
-  const specialClose = $('special-close');
-  const specialError = $('special-error');
+  // 특정일 (feature_special_days, 평소 꺼 둠)
+  // - 카드는 template 안에만 있고, 켜졌을 때만 template 앞에 넣음 (꺼지면 빼냄, CSS 로 가리지 않음)
+  // - 응답에 값이 없으면(SQL 실행 전) 꺼진 것으로 봄
+  const tplSpecial = $('tpl-special');
+  const specialCard = tplSpecial.content.firstElementChild.cloneNode(true);
+  const sq = (id) => specialCard.querySelector(`#${id}`);
+  const formSpecial = sq('form-special');
+  const specialDate = sq('special-date');
+  const specialRest = sq('special-rest');
+  const specialOpen = sq('special-open');
+  const specialClose = sq('special-close');
+  const specialError = sq('special-error');
+  const specialRows = sq('special-rows');
+
+  function specialOn() {
+    return !!(settings && settings.feature_special_days === true);
+  }
+
+  function syncSpecial() {
+    const on = specialOn();
+    const inDoc = document.contains(specialCard);
+    if (on && !inDoc) tplSpecial.before(specialCard);
+    else if (!on && inDoc) specialCard.remove();
+  }
 
   function syncSpecialRest() {
-    $('special-times').hidden = specialRest.checked;
+    sq('special-times').hidden = specialRest.checked;
   }
   specialRest.addEventListener('change', syncSpecialRest);
 
@@ -1223,7 +1255,7 @@
 
   formSpecial.addEventListener('submit', (e) => {
     e.preventDefault();
-    const btn = $('btn-special');
+    const btn = sq('btn-special');
     if (isBusy(btn)) return;
     const date = specialDate.value;
     const rest = specialRest.checked;
@@ -1262,7 +1294,7 @@
   });
 
   function renderSpecial() {
-    const rows = $('special-rows');
+    const rows = specialRows;
     rows.replaceChildren();
     const list = settings && Array.isArray(settings.special_days) ? settings.special_days : [];
     if (list.length === 0) {
@@ -1311,6 +1343,536 @@
       setMsg(settingsMsg, `${label} 특정일을 삭제했어요.`);
       await loadSettings(false);
       specialDate.focus();
+    });
+  }
+
+  // ---------------------------------------------------------
+  // 출석 통계 (A10, 2차 기능 feature_admin_stats)
+  // - 꺼져 있으면 탭·패널·상세 창을 문서에 넣지 않음 (template 안에만 있음)
+  // - 켜지면 처음 한 번 template 을 복사해 이벤트를 연결하고, 켜고 끌 때 문서에 넣거나 뺌
+  // - att_admin_stats(p_from, p_to, p_group=null), att_admin_student_detail(p_id) 만 호출
+  // ---------------------------------------------------------
+  const STATS_SORTS = ['present', 'name'];
+  let stats = null;         // 복사한 요소 묶음 (처음 켤 때 만듦)
+  let statsData = null;     // att_admin_stats 응답
+  let statsSeq = 0;
+  let detailSeq = 0;
+  let statsPeriod = 'month'; // month | half | year | custom
+  let statsRange = null;     // [from, to] 'YYYY-MM-DD'
+  let statsSort = 'present';
+  // 날짜별 출석은 처음에 최근 DAYS_SHOWN 개만. 기간을 다시 불러오면 접힘
+  const DAYS_SHOWN = 5;
+  let daysOpen = false;
+
+  function statsOn() {
+    return !!(settings && settings.feature_admin_stats);
+  }
+
+  function buildStats() {
+    const frag = $('tpl-stats').content.cloneNode(true);
+    const q = (id) => frag.getElementById(id);
+    const s = {
+      tab: el('li'),
+      panel: q('panel-stats'),
+      dialog: q('dialog-detail'),
+      perfectDialog: q('dialog-perfect'),
+      perfectValue: q('stats-perfect-value'),
+      perfectMore: el('dd', 'att-admin__stat-more'),
+      perfectBtn: el('button', 'att-text-btn', '명단 보기'),
+      perfectTitle: q('perfect-title'),
+      perfectDesc: q('perfect-desc'),
+      perfectRows: q('perfect-rows'),
+      msg: q('stats-msg'),
+      range: q('stats-range'),
+      periods: [...frag.querySelectorAll('[data-period]')],
+      custom: q('stats-custom'),
+      customError: q('stats-custom-error'),
+      from: q('stats-from'),
+      to: q('stats-to'),
+      empty: q('stats-empty'),
+      summary: q('stats-summary'),
+      sessions: q('stats-sessions'),
+      avg: q('stats-avg'),
+      rate: q('stats-rate'),
+      rateUnit: q('stats-rate-unit'),
+      perfect: q('stats-perfect'),
+      charts: q('stats-charts'),
+      days: q('stats-days'),
+      months: q('stats-months'),
+      daysMore: el('div', 'att-admin__more'),
+      daysBtn: el('button', 'att-text-btn'),
+      absentDesc: q('stats-absent-desc'),
+      absentRows: q('stats-absent-rows'),
+      count: q('stats-students-count'),
+      sorts: [...frag.querySelectorAll('[data-sort]')],
+      rows: q('stats-students-rows'),
+      detailTitle: q('detail-title'),
+      detailDesc: q('detail-desc'),
+      detailError: q('detail-error'),
+      detailTable: q('detail-table'),
+      detailRows: q('detail-rows'),
+    };
+
+    const link = el('a', 'att-tabs__item', '출석 통계');
+    link.href = '#stats';
+    link.dataset.tab = 'stats';
+    s.tab.appendChild(link);
+
+    s.periods.forEach((btn) => {
+      btn.addEventListener('click', () => pickPeriod(btn.dataset.period));
+      // 좁은 폭에서 버튼 줄이 가로로 넘칠 때, 키보드로 옮겨 간 버튼이 반쯤 가려지지 않게 (포커스 테두리까지 보이게)
+      btn.addEventListener('focus', () => btn.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+    });
+
+    s.custom.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const from = s.from.value;
+      const to = s.to.value;
+      const missing = [s.from, s.to].filter((i) => !i.value);
+      setError(s.customError, '', [s.from, s.to]);
+      if (missing.length) {
+        setError(s.customError, '시작 날짜와 끝 날짜를 모두 넣어 주세요.', missing);
+        missing[0].focus();
+        return;
+      }
+      if (from > to) {
+        setError(s.customError, '시작 날짜는 끝 날짜와 같거나 빨라야 해요.', [s.from, s.to]);
+        s.from.focus();
+        return;
+      }
+      statsRange = [from, to];
+      withBusy($('btn-stats-custom'), '불러오고 있어요', () => loadStats());
+    });
+
+    s.sorts.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        statsSort = STATS_SORTS.includes(btn.dataset.sort) ? btn.dataset.sort : 'present';
+        renderStatsStudents();
+      });
+    });
+
+    s.daysBtn.type = 'button';
+    s.daysBtn.setAttribute('aria-controls', 'stats-days');
+    s.daysMore.appendChild(s.daysBtn);
+    s.daysBtn.addEventListener('click', () => {
+      daysOpen = !daysOpen;
+      renderDays();
+      // 접으면 목록이 짧아지므로 버튼이 화면 밖으로 밀리지 않게
+      if (!daysOpen) s.daysBtn.scrollIntoView({ block: 'nearest' });
+    });
+
+    s.perfectBtn.type = 'button';
+    s.perfectMore.appendChild(s.perfectBtn);
+    s.perfectBtn.setAttribute('aria-haspopup', 'dialog');
+    s.perfectBtn.addEventListener('click', () => openPerfect());
+
+    wireDialog(s.perfectDialog);
+    s.perfectDialog.addEventListener('close', () => s.perfectRows.replaceChildren());
+
+    wireDialog(s.dialog);
+    s.dialog.addEventListener('close', () => {
+      detailSeq += 1;
+      s.detailRows.replaceChildren();
+      s.detailTable.hidden = true;
+    });
+    return s;
+  }
+
+  // 설정값에 맞춰 탭·패널·상세 창을 넣거나 뺌 (새로고침 없이)
+  function syncStats() {
+    const on = statsOn();
+    if (on && !stats) stats = buildStats();
+    if (!stats) return;
+    const inDoc = document.contains(stats.panel);
+    if (on && !inDoc) {
+      const tabs = document.querySelector('.att-tabs__list');
+      const todayLi = tabs.querySelector('[data-tab="today"]').closest('li');
+      todayLi.after(stats.tab);
+      $('panel-today').after(stats.panel);
+      document.body.insertBefore(stats.perfectDialog, $('tpl-stats'));
+      document.body.insertBefore(stats.dialog, $('tpl-stats'));
+      stats.panel.hidden = currentTab() !== 'stats';
+    } else if (!on && inDoc) {
+      if (stats.dialog.open) stats.dialog.close();
+      if (stats.perfectDialog.open) stats.perfectDialog.close();
+      statsSeq += 1;
+      statsData = null;
+      stats.tab.remove();
+      stats.panel.remove();
+      stats.dialog.remove();
+      stats.perfectDialog.remove();
+      stats.perfectMore.remove();
+      stats.daysMore.remove();
+      [stats.days, stats.months, stats.absentRows, stats.rows].forEach((n) => n.replaceChildren());
+      setMsg(stats.msg, '');
+      if (signedIn && location.hash === '#stats') route(false);
+    }
+  }
+
+  // 서울 날짜 기준 기간. 반기는 1~6월 / 7~12월 (서버 period_from·period_to 와 같은 규칙)
+  function periodRange(kind) {
+    const t = seoulToday();
+    const y = t.slice(0, 4);
+    const m = Number(t.slice(5, 7));
+    const pad = (n) => String(n).padStart(2, '0');
+    if (kind === 'year') return [`${y}-01-01`, `${y}-12-31`];
+    if (kind === 'half') return m <= 6 ? [`${y}-01-01`, `${y}-06-30`] : [`${y}-07-01`, `${y}-12-31`];
+    const last = new Date(Date.UTC(Number(y), m, 0)).getUTCDate();
+    return [`${y}-${pad(m)}-01`, `${y}-${pad(m)}-${pad(last)}`];
+  }
+
+  // 'YYYY-MM-DD' → '2026.12.1'
+  function fullDate(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+    return m ? `${m[1]}.${Number(m[2])}.${Number(m[3])}` : (iso || '');
+  }
+
+  // 'YYYY-MM-DD' → '12.21' (올해가 아니면 '2025.12.21')
+  function shortDate(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+    if (!m) return iso || '';
+    const md = `${Number(m[2])}.${Number(m[3])}`;
+    return m[1] === seoulToday().slice(0, 4) ? md : `${m[1]}.${md}`;
+  }
+
+  // 'YYYY-MM' → '12월' (올해가 아니면 '2025년 12월')
+  function monthLabel(ym) {
+    const [y, m] = ym.split('-');
+    return y === seoulToday().slice(0, 4) ? `${Number(m)}월` : `${y}년 ${Number(m)}월`;
+  }
+
+  function oneDecimal(n) {
+    return (Math.round(n * 10) / 10).toFixed(1);
+  }
+
+  function pickPeriod(kind) {
+    statsPeriod = kind;
+    syncPeriodButtons();
+    if (kind === 'custom') {
+      // 지금 보던 기간을 칸에 채워 두고, "이 기간 보기"를 누르면 불러옴
+      if (statsRange) {
+        stats.from.value = statsRange[0];
+        stats.to.value = statsRange[1];
+      }
+      setError(stats.customError, '', [stats.from, stats.to]);
+      stats.from.focus();
+      return;
+    }
+    statsRange = periodRange(kind);
+    loadStats();
+  }
+
+  function syncPeriodButtons() {
+    stats.periods.forEach((btn) => {
+      const on = btn.dataset.period === statsPeriod;
+      btn.setAttribute('aria-pressed', String(on));
+      btn.classList.toggle('att-btn--primary', on);
+      btn.classList.toggle('att-btn--secondary', !on);
+    });
+    stats.custom.hidden = statsPeriod !== 'custom';
+  }
+
+  async function loadStats() {
+    if (!stats) return;
+    daysOpen = false;
+    if (statsPeriod !== 'custom' || !statsRange) {
+      if (statsPeriod === 'custom') statsPeriod = 'month';
+      statsRange = periodRange(statsPeriod);
+    }
+    syncPeriodButtons();
+    const [from, to] = statsRange;
+    stats.range.textContent = `${fullDate(from)} ~ ${fullDate(to)}`;
+    const mine = ++statsSeq;
+    const res = await call('att_admin_stats', { p_from: from, p_to: to, p_group: null });
+    if (mine !== statsSeq || !document.contains(stats.panel)) return;
+    if (!res.ok) {
+      if (!res.auth) setMsg(stats.msg, res.message, true);
+      return;
+    }
+    setMsg(stats.msg, '');
+    statsData = res.data && typeof res.data === 'object' ? res.data : {};
+    renderStats();
+  }
+
+  function renderStats() {
+    const d = statsData || {};
+    const sessions = Array.isArray(d.sessions) ? d.sessions : [];
+    const has = sessions.length > 0;
+
+    stats.empty.hidden = has;
+    stats.summary.hidden = !has;
+    stats.charts.hidden = !has;
+    stats.months.replaceChildren();
+    if (!has) renderDays();
+
+    if (has) {
+      const sum = sessions.reduce((n, x) => n + (Number(x.present) || 0), 0);
+      stats.sessions.textContent = String(sessions.length);
+      stats.avg.textContent = oneDecimal(sum / sessions.length);
+      const rate = d.average_rate;
+      const hasRate = rate !== null && rate !== undefined && rate !== '';
+      stats.rate.textContent = hasRate ? String(Number(rate)) : '-';
+      stats.rateUnit.hidden = !hasRate;
+      // 칸 숫자는 서버 perfect, 명단은 students 에서 같은 기준으로 계산 (perfectList)
+      stats.perfect.textContent = String(Number(d.perfect) || 0);
+      renderDays();
+      renderMonths(sessions);
+    }
+
+    // 개근 1명 이상일 때만 "명단 보기" 버튼을 넣음 (0명이면 만들지 않음)
+    if (has && perfectList().length > 0) {
+      if (!document.contains(stats.perfectMore)) stats.perfectValue.after(stats.perfectMore);
+    } else {
+      if (document.activeElement === stats.perfectBtn) stats.panel.querySelector('[data-period][aria-pressed="true"]').focus();
+      stats.perfectMore.remove();
+    }
+
+    renderAbsent(Array.isArray(d.consecutive_absent) ? d.consecutive_absent : [], d.absent_weeks);
+    renderStatsStudents();
+  }
+
+  // 막대 한 줄: 이름 / 막대(장식, 읽지 않음) / 숫자 글자
+  // 막대는 <progress> 로 그려 인라인 style 을 쓰지 않음
+  function barRow(label, value, max, text) {
+    const li = el('li', 'att-admin__bar-row');
+    const bar = el('progress', 'att-admin__bar');
+    bar.max = max > 0 ? max : 1;
+    bar.value = Math.max(0, Math.min(value, bar.max));
+    bar.setAttribute('aria-hidden', 'true');
+    li.append(el('span', 'att-admin__bar-label', label), bar, el('span', 'att-admin__bar-value', text));
+    return li;
+  }
+
+  // 날짜별: 최근 예배가 위. 막대는 그날 기록(출석+결석) 가운데 출석
+  // DAYS_SHOWN 개를 넘으면 최근 것만 보이고 "전체 보기" 버튼으로 펼침 (같은 자리에서 다시 그림)
+  function renderDays() {
+    const d = statsData || {};
+    const all = (Array.isArray(d.sessions) ? d.sessions : []).slice().reverse();
+    const many = all.length > DAYS_SHOWN;
+    const list = many && !daysOpen ? all.slice(0, DAYS_SHOWN) : all;
+    stats.days.replaceChildren();
+    list.forEach((x) => {
+      const p = Number(x.present) || 0;
+      const a = Number(x.absent) || 0;
+      stats.days.appendChild(barRow(dateLabel(x.date), p, p + a, `출석 ${p}명 · 결석 ${a}명`));
+    });
+    if (many) {
+      stats.daysBtn.textContent = daysOpen ? '접기' : `전체 보기 (${all.length}개)`;
+      stats.daysBtn.setAttribute('aria-expanded', String(daysOpen));
+      if (!document.contains(stats.daysMore)) stats.days.after(stats.daysMore);
+    } else {
+      if (document.activeElement === stats.daysBtn) stats.panel.querySelector('[data-period][aria-pressed="true"]').focus();
+      stats.daysMore.remove();
+    }
+  }
+
+  // 월별 평균 출석 인원: 최근 달이 위. 막대는 가장 높은 달 기준
+  function renderMonths(sessions) {
+    const map = new Map();
+    sessions.forEach((x) => {
+      const key = String(x.date || '').slice(0, 7);
+      const m = map.get(key) || { sum: 0, n: 0 };
+      m.sum += Number(x.present) || 0;
+      m.n += 1;
+      map.set(key, m);
+    });
+    const months = [...map.entries()].map(([key, m]) => ({ key, n: m.n, avg: m.sum / m.n }));
+    const top = Math.max(...months.map((m) => m.avg), 0);
+    months.reverse().forEach((m) => {
+      stats.months.appendChild(barRow(monthLabel(m.key), m.avg, top, `평균 ${oneDecimal(m.avg)}명 · 예배 ${m.n}회`));
+    });
+  }
+
+  function detailButton(s) {
+    const btn = button('자세히', 'secondary', (b) => openDetail(b, s));
+    btn.classList.add('att-btn--sm');
+    btn.setAttribute('aria-label', `${s.name} 자세히`);
+    return btn;
+  }
+
+  function emptyRow(tbody, text, cols) {
+    const tr = el('tr');
+    const td = el('td', 'att-table__empty', text);
+    td.colSpan = cols;
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  }
+
+  // 장기 결석: 기간과 상관없이 최근 예배부터 연속으로 빠진 주
+  function renderAbsent(list, weeks) {
+    const w = Number(weeks) || 0;
+    stats.absentDesc.textContent = w
+      ? `${w}주 이상 연속으로 빠진 학생이에요. 고른 기간과 상관없이 최근 예배부터 세요.`
+      : '연속으로 빠진 학생이에요. 고른 기간과 상관없이 최근 예배부터 세요.';
+    const rows = stats.absentRows;
+    rows.replaceChildren();
+    if (list.length === 0) {
+      emptyRow(rows, '장기 결석 학생이 없어요.', 3);
+      return;
+    }
+    list.forEach((s) => {
+      const tr = el('tr');
+      const name = el('th', 'att-table__name', s.name);
+      name.scope = 'row';
+      const tdState = el('td');
+      tdState.appendChild(el('span', 'att-badge att-badge--absent', `${Number(s.weeks) || 0}주 연속 결석`));
+      const tdAct = el('td', 'att-table__actions');
+      tdAct.appendChild(detailButton(s));
+      tr.append(name, tdState, tdAct);
+      rows.appendChild(tr);
+    });
+  }
+
+  function hasRate(s) {
+    return s.rate !== null && s.rate !== undefined;
+  }
+
+  // 통계 표의 이름 칸. 쉬는 중인 학생(is_active false)은 이름 옆에 학생 관리와 같은 회색 배지
+  function statsNameCell(s) {
+    const th = el('th', 'att-table__name', s.name);
+    th.scope = 'row';
+    if (s.is_active === false) th.appendChild(el('span', 'att-badge att-admin__name-badge', '쉬는 중'));
+    return th;
+  }
+
+  // 학생별 기록: 출석순(출석 많은 순 → 이름) 또는 이름순
+  function renderStatsStudents() {
+    if (!stats) return;
+    stats.sorts.forEach((btn) => {
+      const on = btn.dataset.sort === statsSort;
+      btn.setAttribute('aria-pressed', String(on));
+      btn.classList.toggle('att-btn--primary', on);
+      btn.classList.toggle('att-btn--secondary', !on);
+    });
+
+    const list = statsData && Array.isArray(statsData.students) ? [...statsData.students] : [];
+    const byName = (a, b) => String(a.name).localeCompare(String(b.name), 'ko');
+    if (statsSort === 'name') list.sort(byName);
+    else list.sort((a, b) => (Number(b.present) || 0) - (Number(a.present) || 0) || byName(a, b));
+
+    stats.count.textContent = statsData ? `${list.length}명` : '';
+    const rows = stats.rows;
+    rows.replaceChildren();
+    if (!statsData) return;
+    if (list.length === 0) {
+      emptyRow(rows, '등록된 학생이 없어요.', 6);
+      return;
+    }
+    // 공통 --cols 칸: 라벨(목록 모양에서만 보임) + 값. 값이 없으면 "-"
+    const numCell = (label, value) => {
+      const td = el('td', 'att-table__num');
+      td.append(el('span', 'att-table__label', `${label} `), document.createTextNode(value));
+      return td;
+    };
+    list.forEach((s) => {
+      const tr = el('tr');
+      const name = statsNameCell(s);
+
+      const p = Number(s.present) || 0;
+      const a = Number(s.absent) || 0;
+      const tdAct = el('td', 'att-table__actions');
+      tdAct.appendChild(detailButton(s));
+
+      tr.append(
+        name,
+        numCell('출석', `${p}회`),
+        numCell('결석', `${a}회`),
+        numCell('출석률', hasRate(s) ? `${Number(s.rate)}%` : '-'),
+        numCell('마지막 출석', s.last_present ? shortDate(s.last_present) : '-'),
+        tdAct,
+      );
+      rows.appendChild(tr);
+    });
+  }
+
+  // 개근: 서버 perfect 와 같은 기준 (고른 기간에 출석 1회 이상, 결석 0회). 이름순
+  function perfectList() {
+    const list = statsData && Array.isArray(statsData.students) ? statsData.students : [];
+    return list
+      .filter((s) => (Number(s.present) || 0) > 0 && (Number(s.absent) || 0) === 0)
+      .sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko'));
+  }
+
+  function openPerfect() {
+    const list = perfectList();
+    stats.perfectTitle.textContent = `개근 학생 ${list.length}명`;
+    stats.perfectDesc.textContent = `${stats.range.textContent} 동안 한 번도 빠지지 않은 학생이에요.`;
+    const rows = stats.perfectRows;
+    rows.replaceChildren();
+    list.forEach((s) => {
+      const tr = el('tr');
+      const name = statsNameCell(s);
+      const tdMeta = el('td', 'att-table__meta', `출석 ${Number(s.present) || 0}회`);
+      const tdAct = el('td', 'att-table__actions');
+      // 자세히: 개근 창을 닫고 상세 창을 엶. 상세 창을 닫으면 "명단 보기"로 포커스
+      const btn = button('자세히', 'secondary', () => {
+        openers.delete(stats.perfectDialog);
+        stats.perfectDialog.close();
+        openDetail(stats.perfectBtn, s);
+      });
+      btn.classList.add('att-btn--sm');
+      btn.setAttribute('aria-label', `${s.name} 자세히`);
+      tdAct.appendChild(btn);
+      tr.append(name, tdMeta, tdAct);
+      rows.appendChild(tr);
+    });
+    openDialog(stats.perfectDialog, stats.perfectBtn);
+  }
+
+  // 학생 상세 창: 통계에서 고른 기간(연 시점의 from~to)의 기록만 (최근이 위)
+  // att_admin_student_detail 은 전체 기록을 주므로 화면에서 거름 (출결은 연도별 관리, 사용자 결정 2026-12-24)
+  async function openDetail(btn, s) {
+    if (!stats) return;
+    const [from, to] = statsRange || periodRange(statsPeriod === 'custom' ? 'month' : statsPeriod);
+    const mine = ++detailSeq;
+    stats.detailTitle.textContent = `${s.name} 출석 기록`;
+    stats.detailDesc.textContent = '불러오고 있어요.';
+    stats.detailError.textContent = '';
+    stats.detailRows.replaceChildren();
+    stats.detailTable.hidden = true;
+    openDialog(stats.dialog, btn);
+    // 기다리는 동안 창을 닫으면 close 에서 detailSeq 가 올라가 그리지 않음
+    const res = await call('att_admin_student_detail', { p_id: s.id });
+    if (mine !== detailSeq || !stats.dialog.open) return;
+    if (!res.ok || !res.data || typeof res.data !== 'object') {
+      stats.detailDesc.textContent = '';
+      if (!res.auth) {
+        stats.detailError.textContent = res.ok
+          ? '학생 정보를 찾을 수 없어요. 목록을 다시 불러와 주세요.'
+          : res.message;
+      }
+      return;
+    }
+    const d = res.data;
+    const all = Array.isArray(d.records) ? d.records : [];
+    const records = all.filter((r) => typeof r.date === 'string' && r.date >= from && r.date <= to);
+    const p = records.filter((r) => r.status === 'present').length;
+    const a = records.filter((r) => r.status === 'absent').length;
+    const range = `${shortDate(from)} ~ ${shortDate(to)}`;
+    stats.detailTitle.textContent = `${d.name || s.name} 출석 기록`;
+    stats.detailDesc.textContent = d.registered_on
+      ? `등록일 ${fullDate(d.registered_on)} · ${range} 출석 ${p}회, 결석 ${a}회`
+      : `${range} 출석 ${p}회, 결석 ${a}회`;
+    stats.detailTable.hidden = false;
+    if (records.length === 0) {
+      emptyRow(stats.detailRows, '이 기간에는 기록이 없어요.', 3);
+      return;
+    }
+    records.forEach((r) => {
+      const tr = el('tr');
+      const th = el('th', 'att-table__name', dateLabel(r.date));
+      th.scope = 'row';
+      const badge = STATUS_BADGE[r.status] || STATUS_BADGE.none;
+      const tdState = el('td');
+      tdState.appendChild(el('span', badge[0], badge[1]));
+      const meta = [];
+      if (r.status === 'present') {
+        if (r.checked_at) meta.push(r.checked_at);
+        if (r.method === 'qr') meta.push('QR 출석');
+        else if (r.method === 'admin') meta.push('관리자 수동 입력');
+      }
+      tr.append(th, tdState, el('td', 'att-table__meta', meta.join(' · ')));
+      stats.detailRows.appendChild(tr);
     });
   }
 
