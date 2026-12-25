@@ -833,6 +833,28 @@ select.att-field__input:disabled {
   text-align: right;
   white-space: nowrap;
 }
+@media (min-width: 768px) {
+  .att-stat--stack-md {
+    display: block;
+  }
+}
+@media (min-width: 1024px) {
+  .att-stat--stack-md {
+    display: flex;
+  }
+}
+@media (min-width: 768px) {
+  .att-stat--stack-md .att-stat__value {
+    margin-top: 0.4rem;
+    text-align: left;
+  }
+}
+@media (min-width: 1024px) {
+  .att-stat--stack-md .att-stat__value {
+    margin-top: 0;
+    text-align: right;
+  }
+}
 
 .att-table {
   display: block;
@@ -1483,6 +1505,18 @@ tr > .att-table__actions {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.8rem;
+}
+@media (min-width: 768px) {
+  .att-status__record {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.6rem;
+  }
+}
+@media (min-width: 1024px) {
+  .att-status__record {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.8rem;
+  }
 }
 .att-status__note {
   margin-top: 1.2rem;

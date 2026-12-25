@@ -171,12 +171,22 @@
     @include type(subtitle, 700, 1.4);
   }
 
-  // 내 기록 숫자 3칸 (출석, 결석, 출석률): 모든 폭에서 한 줄에 하나씩, 폭 꽉 차게
-  // 칸 안의 가로 배치(라벨 왼쪽, 값 오른쪽)는 공통 수식어 .att-stat--row 가 맡음 (requests/A09.md)
+  // 내 기록 숫자 3칸 (출석, 결석, 출석률): 한 줄에 하나씩, 태블릿 구간(bp-md)만 가로 3칸 (사용자 결정 2026-12-25, 시안 B)
+  // 칸 안 배치는 공통 수식어가 맡음: .att-stat--row(라벨 왼쪽, 값 오른쪽), --stack-md(bp-md 에서 값이 라벨 아래)
   &__record {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: sp(2);
+
+    @include from($bp-tablet) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: sp(4);
+    }
+
+    @include from($bp-pc) {
+      grid-template-columns: minmax(0, 1fr);
+      gap: sp(2);
+    }
   }
 
   &__note {

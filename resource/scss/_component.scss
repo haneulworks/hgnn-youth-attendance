@@ -807,6 +807,29 @@ select.att-field__input {
     text-align: right;
     white-space: nowrap;
   }
+
+  // --stack-md: --row 와 함께 씀. 태블릿 구간(bp-md)에서만 값이 라벨 아래로 (가로로 나란히 놓을 때)
+  &--stack-md {
+    @include from($bp-tablet) {
+      display: block;
+    }
+
+    @include from($bp-pc) {
+      display: flex;
+    }
+  }
+
+  &--stack-md &__value {
+    @include from($bp-tablet) {
+      margin-top: sp(1);
+      text-align: left;
+    }
+
+    @include from($bp-pc) {
+      margin-top: 0;
+      text-align: right;
+    }
+  }
 }
 
 // ---------------------------------------------------------
