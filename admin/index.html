@@ -37,7 +37,6 @@
     <!-- A05 로그인 -->
     <section class="att-card att-admin__narrow" id="view-login" aria-labelledby="login-title" hidden>
       <h2 class="att-card__title" id="login-title" tabindex="-1">관리자 로그인</h2>
-      <p class="att-card__desc">출석 관리자 계정으로 로그인해 주세요.</p>
 
       <form class="att-admin__form" id="form-login" novalidate>
         <div class="att-alert att-alert--error att-admin__alert" id="login-error" role="status" aria-live="polite"></div>
@@ -80,6 +79,9 @@
 
         <div class="att-alert att-alert--info" id="today-msg" role="status" aria-live="polite"></div>
 
+        <!-- 지금 할 일 한 줄 (오늘만, 할 일이 있을 때만 admin.js 가 채움) -->
+        <div class="att-alert att-alert--info" id="today-guide" role="status" aria-live="polite"></div>
+
         <!-- 마감하지 않은 지난 날짜 -->
         <div class="att-alert att-alert--info" id="unclosed" hidden>
           <div class="att-admin__unclosed">
@@ -89,7 +91,7 @@
           </div>
         </div>
 
-        <!-- QR 화면 (오늘만) -->
+        <!-- QR 화면 (오늘 출석 시작 전·출석 중에만) -->
         <section class="att-card" id="today-qr" aria-labelledby="today-qr-title" hidden>
           <div class="att-admin__card-head">
             <div class="att-admin__card-text">
@@ -98,7 +100,6 @@
             </div>
             <button class="att-btn att-btn--primary" id="btn-qr-open" type="button">이 기기에서 QR 띄우기</button>
           </div>
-          <p class="att-admin__note">QR은 한 기기에서만 띄울 수 있어요.</p>
         </section>
 
         <!-- 날짜·상태·숫자 -->
@@ -147,7 +148,7 @@
                 </label>
                 <button class="att-btn att-btn--secondary att-btn--sm att-switch__action" id="btn-today-backup" type="button" hidden>예비 QR 보기</button>
                 <label class="att-switch__toggle" for="backup-on"><span class="att-switch__track" aria-hidden="true"></span></label>
-                <p class="att-switch__desc" id="backup-on-desc">QR 화면을 띄울 수 없을 때 켜요. 인쇄한 예비 QR로 오늘 출석할 수 있어요.</p>
+                <p class="att-switch__desc" id="backup-on-desc">QR 화면을 띄울 수 없을 때 켜 주세요.</p>
               </div>
             </div>
           </div>
@@ -173,7 +174,6 @@
 
         <section class="att-card" aria-labelledby="add-title">
           <h3 class="att-card__title" id="add-title">학생 등록</h3>
-          <p class="att-card__desc">등록한 학생은 출석 설정의 초기 비밀번호로 처음 출석해요.</p>
 
           <form class="att-admin__form" id="form-add" novalidate>
             <div class="att-alert att-alert--error att-admin__alert" id="add-error" role="status" aria-live="polite"></div>
@@ -207,7 +207,7 @@
               </div>
             </div>
           </div>
-          <table class="att-table att-admin__table att-table--actions-below">
+          <table class="att-table att-admin__table">
             <caption>학생 목록</caption>
             <thead>
               <tr><th scope="col">이름</th><th scope="col">상태</th><th scope="col"><span class="sr-only">관리</span></th></tr>
@@ -262,7 +262,7 @@
         <!-- 예배·출석 시간 -->
         <section class="att-card" aria-labelledby="time-title">
           <h3 class="att-card__title" id="time-title">예배와 출석 시간</h3>
-          <p class="att-card__desc">다음 예배부터 적용돼요. 오늘만 바꾸려면 <span class="att-nowrap">'오늘의 출석'에서</span> 바꿔 주세요.</p>
+          <p class="att-card__desc">다음 예배부터 적용돼요.</p>
 
           <form class="att-admin__form" id="form-time" novalidate>
             <div class="att-alert att-alert--error att-admin__alert" id="time-error" role="status" aria-live="polite"></div>
@@ -291,7 +291,7 @@
               <label class="att-field__label" for="set-absent">장기 결석 기준</label>
               <input class="att-field__input" id="set-absent" type="number" min="1" max="12" step="1"
                 inputmode="numeric" aria-describedby="set-absent-caption time-error" required>
-              <p class="att-field__caption" id="set-absent-caption">몇 주 연속 빠지면 장기 결석으로 볼지 정해요. (1~12주)</p>
+              <p class="att-field__caption" id="set-absent-caption">연속 결석 주 수 (1~12)</p>
             </div>
 
             <div class="att-admin__actions">
@@ -303,7 +303,6 @@
         <!-- 초기 비밀번호 -->
         <section class="att-card" aria-labelledby="pin-title">
           <h3 class="att-card__title" id="pin-title">초기 비밀번호</h3>
-          <p class="att-card__desc">새로 등록하거나 초기화한 학생이 처음 출석할 때 사용해요.</p>
 
           <form class="att-admin__form" id="form-pin" novalidate>
             <div class="att-alert att-alert--error att-admin__alert" id="pin-error" role="status" aria-live="polite"></div>
@@ -329,7 +328,7 @@
         <!-- 예비 QR (미리 인쇄용). 여기서 연 창에서만 새로 만들기 -->
         <section class="att-card" aria-labelledby="backup-card-title">
           <h3 class="att-card__title" id="backup-card-title">예비 QR</h3>
-          <p class="att-card__desc">QR 화면을 띄울 수 없는 날을 위해 미리 인쇄해 두세요. 사용하는 날에는 <span class="att-nowrap">'오늘의 출석'에서</span> 예비 QR 사용을 <span class="att-nowrap">켜 주세요.</span></p>
+          <p class="att-card__desc">미리 인쇄해 두세요.</p>
           <div class="att-admin__actions">
             <button class="att-btn att-btn--secondary" id="btn-settings-backup" type="button">예비 QR 보기</button>
           </div>
@@ -338,16 +337,14 @@
         <!-- 기능 노출 -->
         <section class="att-card" aria-labelledby="feature-title">
           <h3 class="att-card__title" id="feature-title">추가 기능</h3>
-          <p class="att-card__desc">누르면 바로 저장돼요. <span class="att-nowrap">'학생 화면'</span> 표시가 있는 기능은 켜면 학생에게 바로 보여요.</p>
 
           <div class="att-admin__switches">
             <div class="att-switch">
-              <input class="att-switch__input" type="checkbox" role="switch" id="feature-student-status" data-feature="feature_student_status" aria-describedby="feature-student-status-desc">
+              <input class="att-switch__input" type="checkbox" role="switch" id="feature-student-status" data-feature="feature_student_status">
               <label class="att-switch__label" for="feature-student-status">
                 <span class="att-switch__text" data-name="학생 출석 현황">학생 출석 현황 <span class="att-badge att-badge--info att-admin__name-badge">학생 화면</span></span>
                 <span class="att-switch__track" aria-hidden="true"></span>
               </label>
-              <p class="att-switch__desc" id="feature-student-status-desc">출석을 마친 학생이 내 출석 기록을 볼 수 있어요.</p>
             </div>
             <div class="att-switch">
               <input class="att-switch__input" type="checkbox" role="switch" id="feature-rank" data-feature="feature_rank" aria-describedby="feature-rank-desc">
@@ -355,40 +352,37 @@
                 <span class="att-switch__text" data-name="출석 순위">출석 순위 <span class="att-badge att-badge--info att-admin__name-badge">학생 화면</span></span>
                 <span class="att-switch__track" aria-hidden="true"></span>
               </label>
-              <p class="att-switch__desc" id="feature-rank-desc">1~3위를 시상대로 보여 줘요. 이름 없이 인원과 횟수만 나와요. <span class="att-nowrap">'학생 출석 현황'도</span> 켜야 보여요.</p>
+              <p class="att-switch__desc" id="feature-rank-desc"><span class="att-nowrap">'학생 출석 현황'도</span> 켜야 보여요.</p>
             </div>
             <div class="att-switch">
-              <input class="att-switch__input" type="checkbox" role="switch" id="feature-admin-stats" data-feature="feature_admin_stats" aria-describedby="feature-admin-stats-desc">
+              <input class="att-switch__input" type="checkbox" role="switch" id="feature-admin-stats" data-feature="feature_admin_stats">
               <label class="att-switch__label" for="feature-admin-stats">
                 <span class="att-switch__text" data-name="출석 통계">출석 통계</span>
                 <span class="att-switch__track" aria-hidden="true"></span>
               </label>
-              <p class="att-switch__desc" id="feature-admin-stats-desc">관리자 메뉴에 출석 통계가 생겨요.</p>
             </div>
             <div class="att-switch">
-              <input class="att-switch__input" type="checkbox" role="switch" id="feature-groups" data-feature="feature_groups" aria-describedby="feature-groups-desc">
+              <input class="att-switch__input" type="checkbox" role="switch" id="feature-groups" data-feature="feature_groups">
               <label class="att-switch__label" for="feature-groups">
                 <span class="att-switch__text" data-name="학년">학년</span>
                 <span class="att-switch__track" aria-hidden="true"></span>
               </label>
-              <p class="att-switch__desc" id="feature-groups-desc">학생을 학년별로 관리하고, 학년 올리기를 사용해요.</p>
             </div>
             <div class="att-switch">
               <input class="att-switch__input" type="checkbox" role="switch" id="feature-special-days" data-feature="feature_special_days" aria-describedby="feature-special-days-desc">
               <label class="att-switch__label" for="feature-special-days">
-                <span class="att-switch__text" data-name="특정일">특정일</span>
+                <span class="att-switch__text" data-name="예외 날짜">예외 날짜</span>
                 <span class="att-switch__track" aria-hidden="true"></span>
               </label>
-              <p class="att-switch__desc" id="feature-special-days-desc">이 화면 아래에 특정일 카드가 생겨요. 테스트하거나 출석 시간이 다른 날에만 켜요.</p>
+              <p class="att-switch__desc" id="feature-special-days-desc">기능 테스트용</p>
             </div>
           </div>
         </section>
 
-        <!-- 특정일 (feature_special_days). 켜졌을 때만 JS 가 꺼내 이 template 앞에 넣음. 꺼지면 빼냄 -->
+        <!-- 예외 날짜 (feature_special_days). 켜졌을 때만 JS 가 꺼내 이 template 앞에 넣음. 꺼지면 빼냄 -->
         <template id="tpl-special">
         <section class="att-card" aria-labelledby="special-title">
-          <h3 class="att-card__title" id="special-title">특정일</h3>
-          <p class="att-card__desc">출석을 쉬는 날이나 시간이 다른 날을 정해요. 예배 요일이 아니어도 돼요.</p>
+          <h3 class="att-card__title" id="special-title">예외 날짜</h3>
 
           <form class="att-admin__form" id="form-special" novalidate>
             <div class="att-alert att-alert--error att-admin__alert" id="special-error" role="status" aria-live="polite"></div>
@@ -420,7 +414,7 @@
           </form>
 
           <table class="att-table att-admin__table att-admin__special">
-            <caption>저장한 특정일 (오늘 이후)</caption>
+            <caption>저장한 예외 날짜 (오늘 이후)</caption>
             <thead>
               <tr><th scope="col">날짜</th><th scope="col">내용</th><th scope="col"><span class="sr-only">삭제</span></th></tr>
             </thead>
@@ -481,7 +475,12 @@
           <span class="att-switch__text">활동 중</span>
           <span class="att-switch__track" aria-hidden="true"></span>
         </label>
-        <p class="att-switch__desc" id="edit-active-desc">끄면 쉬는 중이 되어 출석할 수 없어요. 출석 기록은 남아요.</p>
+        <p class="att-switch__desc" id="edit-active-desc">끄면 출석할 수 없어요. 기록은 남아요.</p>
+      </div>
+      <!-- 가끔 쓰는 일은 목록이 아니라 여기에 (사용자 결정 2026-12-25) -->
+      <div class="att-admin__edit-more">
+        <button class="att-btn att-btn--secondary att-btn--sm" id="btn-edit-reset" type="button">비밀번호 초기화</button>
+        <button class="att-btn att-btn--danger att-btn--sm" id="btn-edit-delete" type="button">삭제</button>
       </div>
     </div>
     <div class="att-dialog__actions">
@@ -518,8 +517,7 @@
 
     <!-- 기간·요약 숫자 -->
     <section class="att-card" aria-labelledby="stats-period-title">
-      <!-- 학년 기능이 켜지면 admin.js 가 안내를 "고른 기간과 학년 기준"으로 바꾸고
-           머리 오른쪽 조건 묶음(기간 버튼 줄 옆)에 학년 셀렉트를 넣음 -->
+      <!-- 학년 기능이 켜지면 admin.js 가 머리 오른쪽 조건 묶음(기간 버튼 줄 옆)에 학년 셀렉트를 넣음 -->
       <!-- 머리: 왼쪽 제목·날짜 범위, 오른쪽 조건(기간 버튼 + 학년). PC 미만은 조건이 다음 줄 -->
       <div class="att-admin__card-head att-admin__card-head--center att-admin__stats-head">
         <div class="att-admin__head-text">
@@ -535,7 +533,7 @@
           </div>
         </div>
       </div>
-      <p class="att-card__desc" id="stats-basis">고른 기간 기준이에요. 장기 결석만 최근 예배부터 세요.</p>
+      <p class="att-card__desc">장기 결석은 기간과 상관없어요.</p>
 
       <form class="att-admin__range" id="stats-custom" novalidate hidden>
         <div class="att-alert att-alert--error att-admin__alert" id="stats-custom-error" role="status" aria-live="polite"></div>

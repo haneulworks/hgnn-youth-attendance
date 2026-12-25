@@ -2230,6 +2230,14 @@ tr > .att-table__actions {
 .att-admin__dialog-switch {
   margin-top: 2rem;
 }
+.att-admin__edit-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin-top: 2rem;
+  padding-top: 2rem;
+  border-top: 1px solid #e1e6eb;
+}
 .att-admin__unclosed {
   display: grid;
   gap: 0.4rem;

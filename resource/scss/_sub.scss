@@ -646,6 +646,16 @@
     margin-top: sp(5);
   }
 
+  // 학생 정보 수정 창: 비밀번호 초기화·삭제 줄 (저장·취소와 구분선으로 나눔)
+  &__edit-more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: sp(2);
+    margin-top: sp(5);
+    padding-top: sp(5);
+    border-top: $border-width solid $border-default;
+  }
+
   // 마감하지 않은 날짜 알림 (.att-alert--info 안)
   &__unclosed {
     display: grid;

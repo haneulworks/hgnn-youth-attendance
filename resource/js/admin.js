@@ -5,7 +5,7 @@
    - 학생 이름, 서버 문구는 textContent 로만 넣음 (innerHTML 안 씀)
    - 태블릿 키, 예비 QR 값, 초기 비밀번호는 저장하지 않고 콘솔에도 출력하지 않음
    - 출석 통계는 feature_admin_stats 가 켜졌을 때만 template 에서 꺼내 탭·패널을 만듦 (꺼지면 빼냄)
-   - 출석 설정의 특정일 카드도 feature_special_days 가 켜졌을 때만 template 에서 꺼내 넣음
+   - 출석 설정의 예외 날짜 카드도 feature_special_days 가 켜졌을 때만 template 에서 꺼내 넣음
    - 학년(그룹)은 feature_groups 가 켜졌을 때만 고르기·표시·학년 올리기를 만듦. 학생 화면에는 학년이 없음
    - 2차 기능 중 그룹, 순위 이름 공개 화면은 만들지 않음
 ========================================================= */
@@ -21,7 +21,7 @@
   const STATE_LABELS = {
     before: '시작 전',
     open: '출석 중',
-    ended: '마감 대기',
+    ended: '마감 전',
     closed: '마감됨',
     rest: '쉬는 날',
     none: '예배 없음',
@@ -180,7 +180,7 @@
     resetTodayAuto();
     students = [];
     closeAllDialogs();
-    ['today-rows', 'students-rows', 'unclosed-dates', 'today-tools'].forEach((id) => $(id).replaceChildren());
+    ['today-rows', 'students-rows', 'unclosed-dates', 'today-tools', 'today-guide'].forEach((id) => $(id).replaceChildren());
     specialRows.replaceChildren();
     $('set-pin').value = '';
     setSecretVisible($('form-pin').querySelector('[data-secret-toggle]'), $('set-pin'), false);
@@ -497,8 +497,10 @@
 
     renderUnclosed(Array.isArray(t.unclosed_dates) ? t.unclosed_dates : []);
 
-    // QR 화면 (오늘만)
-    $('today-qr').hidden = !isToday;
+    // QR 화면: 오늘 출석할 수 있을 때만 (시작 전·출석 중)
+    const qrTime = isToday && (t.state === 'before' || t.state === 'open');
+    $('today-qr').hidden = !qrTime;
+    renderGuide(t, isToday, qrTime);
     const tablet = $('tablet-state');
     tablet.textContent = t.tablet_online ? 'QR 화면 켜짐' : 'QR 화면 꺼짐';
     tablet.className = `att-badge${t.tablet_online ? ' att-badge--present' : ''}`;
@@ -539,10 +541,19 @@
       setBackupView(!!t.backup_qr_enabled);
     }
     if (t.state === 'open' || t.state === 'ended') {
-      tools.appendChild(focusKey(button(isToday ? '출석 마감하기' : '이날 출석 마감하기', 'primary', (btn) => closeSession(btn, count)), 'tool:close'));
+      // 출석 중에는 흰 버튼, 시간이 끝나면 파란 버튼 (일찍 마감하는 실수 줄이기, 사용자 결정 2026-12-25)
+      tools.appendChild(focusKey(button(isToday ? '출석 마감하기' : '이날 출석 마감하기', t.state === 'open' ? 'secondary' : 'primary', (btn) => closeSession(btn, count)), 'tool:close'));
     }
 
     renderTodayRows(list, closed);
+  }
+
+  // 지금 할 일 한 줄. 할 일이 없으면 비움 (같은 글이면 다시 쓰지 않아 자동 갱신 때 또 읽지 않음)
+  function renderGuide(t, isToday, qrTime) {
+    let text = '';
+    if (isToday && t.state === 'ended') text = '명단을 확인하고 마감해 주세요.';
+    else if (qrTime && !t.tablet_online && !t.backup_qr_enabled) text = 'QR을 띄워 주세요.';
+    if ($('today-guide').textContent !== text) $('today-guide').textContent = text;
   }
 
   function renderUnclosed(dates) {
@@ -681,7 +692,7 @@
     const t = today;
     const ok = await confirmDialog({
       title: t.date === seoulToday() ? '오늘 출석을 마감할까요?' : `${dateLabel(t.date)} 출석을 마감할까요?`,
-      desc: `출석 ${count.present}명, 출석 전 ${count.none}명이에요. 출석 전 학생은 결석으로 바뀌어요.`,
+      desc: `출석 ${count.present}명, 출석 전 ${count.none}명이에요. 출석 전 학생은 결석으로 바뀌어요.${t.state === 'open' ? ' 마감하면 QR로 출석할 수 없어요.' : ''}`,
       ok: '마감하기',
       opener: btn,
     });
@@ -760,6 +771,7 @@
       return;
     }
     today.backup_qr_enabled = on;
+    renderGuide(today, today.date === seoulToday(), !$('today-qr').hidden);
     setBackupView(on);
     setMsg(todayMsg, on ? '오늘 예비 QR을 켰어요.' : '오늘 예비 QR을 껐어요.');
   });
@@ -981,16 +993,11 @@
       }
 
       const tdAct = el('td', 'att-table__actions');
-      [
-        ['수정', 'secondary', (b) => openEdit(b, s)],
-        ['비밀번호 초기화', 'secondary', (b) => resetPin(b, s)],
-        ['삭제', 'danger', (b) => deleteStudent(b, s)],
-      ].forEach(([label, variant, fn]) => {
-        const btn = button(label, variant, fn);
-        btn.classList.add('att-btn--sm');
-        btn.setAttribute('aria-label', `${s.name} ${label}`);
-        tdAct.appendChild(btn);
-      });
+      // 줄에는 수정만. 비밀번호 초기화·삭제는 수정 창 안 (사용자 결정 2026-12-25)
+      const btn = button('수정', 'secondary', (b) => openEdit(b, s));
+      btn.classList.add('att-btn--sm');
+      btn.setAttribute('aria-label', `${s.name} 수정`);
+      tdAct.appendChild(btn);
 
       tr.append(...leadCells(s), name, tdState, tdAct);
       rows.appendChild(tr);
@@ -1095,6 +1102,10 @@
     });
   });
 
+  // 수정 창 안 버튼. 끝나면 수정 창도 닫음
+  $('btn-edit-reset').addEventListener('click', (e) => { if (editing) resetPin(e.currentTarget, editing); });
+  $('btn-edit-delete').addEventListener('click', (e) => { if (editing) deleteStudent(e.currentTarget, editing); });
+
   async function resetPin(btn, s) {
     if (isBusy(btn)) return;
     const ok = await confirmDialog({
@@ -1108,9 +1119,10 @@
     await withBusy(btn, '', async () => {
       const res = await call('att_admin_reset_pin', { p_id: s.id });
       if (!res.ok) {
-        if (!res.auth) setMsg(studentsMsg, res.message, true);
+        if (!res.auth) setError(editError, res.message, []);
         return;
       }
+      dialogEdit.close();
       setMsg(studentsMsg, `${s.name} 학생의 비밀번호를 초기화했어요.`);
       await loadStudents();
     });
@@ -1129,9 +1141,10 @@
     await withBusy(btn, '', async () => {
       const res = await call('att_admin_delete_student', { p_id: s.id });
       if (!res.ok) {
-        if (!res.auth) setMsg(studentsMsg, res.message, true);
+        if (!res.auth) setError(editError, res.message, []);
         return;
       }
+      dialogEdit.close();
       setMsg(studentsMsg, `${s.name} 학생을 삭제했어요.`);
       await loadStudents();
       search.focus();
@@ -1427,7 +1440,7 @@
     });
   });
 
-  // 특정일 (feature_special_days, 평소 꺼 둠)
+  // 예외 날짜 (feature_special_days, 평소 꺼 둠)
   // - 카드는 template 안에만 있고, 켜졌을 때만 template 앞에 넣음 (꺼지면 빼냄, CSS 로 가리지 않음)
   // - 응답에 값이 없으면(SQL 실행 전) 꺼진 것으로 봄
   const tplSpecial = $('tpl-special');
@@ -1501,7 +1514,7 @@
         return;
       }
       formSpecial.reset();
-      setMsg(settingsMsg, `${dateLabel(date)} 특정일을 저장했어요.`);
+      setMsg(settingsMsg, `${dateLabel(date)} 예외 날짜를 저장했어요.`);
       await loadSettings(false);
     });
   });
@@ -1512,7 +1525,7 @@
     const list = settings && Array.isArray(settings.special_days) ? settings.special_days : [];
     if (list.length === 0) {
       const tr = el('tr');
-      const td = el('td', 'att-table__empty', '저장한 특정일이 없어요.');
+      const td = el('td', 'att-table__empty', '저장한 예외 날짜가 없어요.');
       td.colSpan = 3;
       tr.appendChild(td);
       rows.appendChild(tr);
@@ -1540,7 +1553,7 @@
     if (isBusy(btn)) return;
     const label = dateLabel(d.date);
     const ok = await confirmDialog({
-      title: `${label} 특정일을 삭제할까요?`,
+      title: `${label} 예외 날짜를 삭제할까요?`,
       desc: '평소 예배 시간대로 돌아가요.',
       ok: '삭제하기',
       danger: true,
@@ -1553,7 +1566,7 @@
         if (!res.auth) setMsg(settingsMsg, res.message, true);
         return;
       }
-      setMsg(settingsMsg, `${label} 특정일을 삭제했어요.`);
+      setMsg(settingsMsg, `${label} 예외 날짜를 삭제했어요.`);
       await loadSettings(false);
       specialDate.focus();
     });
@@ -1598,7 +1611,6 @@
       perfectRows: q('perfect-rows'),
       msg: q('stats-msg'),
       range: q('stats-range'),
-      basis: q('stats-basis'),
       conditions: q('stats-conditions'),
       periods: [...frag.querySelectorAll('[data-period]')],
       custom: q('stats-custom'),
@@ -2301,15 +2313,12 @@
     loadStats();
   }
 
-  // 출석 통계 학년 셀렉트: 기간 카드 안 (통계와 학년이 둘 다 켜졌을 때만). 안내도 같이 바꿈
+  // 출석 통계 학년 셀렉트: 기간 카드 안 (통계와 학년이 둘 다 켜졌을 때만)
   function placeStatsGrade() {
     if (!stats) return;
     const on = groupsActive && groups.length > 0;
     if (on && !statsFilter.field.isConnected) stats.conditions.appendChild(statsFilter.field);
     if (!on) statsFilter.field.remove();
-    stats.basis.textContent = on
-      ? '고른 기간과 학년 기준이에요. 장기 결석만 최근 예배부터 세요.'
-      : '고른 기간 기준이에요. 장기 결석만 최근 예배부터 세요.';
   }
 
   // 학년 화면을 넣거나 빼고 명단을 다시 그림
