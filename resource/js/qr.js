@@ -1,5 +1,6 @@
 /* =========================================================
-   태블릿: 출석 QR 표시 (qr.html#key=키)
+   태블릿: 출석 QR 표시 (qr.html#key=키, 예배 준비 화면은 qr.html?view=worship#key=키)
+   - 두 화면은 모양과 문구만 다름. html.is-worship 클래스(qr.html 머리에서 붙임)로 나눔
    - #key 값은 읽은 뒤 이 탭(sessionStorage)에만 두고 주소에서 지움
      선생님 개인 폰·태블릿에서 띄우므로 탭이나 창을 닫으면 키가 사라짐 (새로고침은 유지)
    - 키는 화면과 콘솔에 출력하지 않음
@@ -14,7 +15,8 @@
   const RETRY_SEC = 5;
   const QUIET = 4; // 조용한 영역 (모듈 수)
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  const OPEN_TITLE = '휴대폰 카메라로 QR을 스캔해 주세요.';
+  const WORSHIP = document.documentElement.classList.contains('is-worship');
+  const OPEN_TITLE = WORSHIP ? '조용히 QR을 스캔해 주세요.' : '휴대폰 카메라로 QR을 스캔해 주세요.';
 
   const els = {
     tablet: $('tablet'),

@@ -13,16 +13,23 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-gov-dynamic-subset.min.css">
 <link rel="stylesheet" href="resource/css/style.css">
+<!-- 예배 준비 화면: qr.html?view=worship (그 밖의 값은 모두 기본 화면). 기본 화면이 잠깐 보이지 않게 그리기 전에 클래스를 붙임 -->
+<script>
+  if (new URLSearchParams(location.search).get('view') === 'worship') document.documentElement.classList.add('is-worship');
+</script>
 </head>
 <body>
 <div class="att-tablet" id="tablet">
   <header class="att-tablet__head">
     <p class="att-tablet__brand">향기나는교회 청소년부</p>
-    <h1 class="att-tablet__title">오늘 출석</h1>
+    <h1 class="att-tablet__title"><span class="att-tablet__basic-only">오늘 출석</span><span class="att-tablet__worship-only">주일 예배</span></h1>
+    <p class="att-tablet__pray att-tablet__worship-only">기도로 예배를 준비하는 시간입니다.</p>
     <p class="att-tablet__date" id="today"></p>
   </header>
 
   <main class="att-tablet__main" id="main">
+    <p class="att-tablet__card-title att-tablet__worship-only">온라인 출석</p>
+
     <!-- QR (출석 시간에만 보임) -->
     <div class="att-tablet__qr" id="qr-box" hidden>
       <svg class="att-tablet__qr-svg" id="qr-svg" role="img" aria-label="출석 QR 코드" focusable="false"></svg>

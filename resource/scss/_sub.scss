@@ -177,6 +177,148 @@
   }
 }
 
+// ---------------------------------------------------------
+// 예배 준비 화면 (qr.html?view=worship → html.is-worship)
+// 예배 시작 전 스크린에 띄움: 새벽 언덕 십자가 배경 + 예배 문구 + QR 카드
+// - bp-lg 미만: 위 문구 / 가운데 QR 카드 / 아래 배경 속 십자가
+// - bp-lg 이상: 왼쪽 위 문구, 그 아래 배경 속 십자가 / 오른쪽 QR 카드
+// - 글자는 뒷자리에서도 읽히게 화면 폭에 따라 커짐
+// ---------------------------------------------------------
+$worship-sky: #0b1638; // 배경 그림 맨 위 하늘색과 이어지는 색
+
+.att-tablet__worship-only {
+  display: none;
+}
+
+.is-worship {
+  .att-tablet__basic-only {
+    display: none;
+  }
+
+  .att-tablet__worship-only {
+    display: block;
+  }
+
+  .att-tablet {
+    justify-content: flex-start;
+    gap: sp(6);
+    background: $worship-sky url('../img/worship-bg.webp') no-repeat center bottom;
+    background-size: max(100vw, 100vh) auto;
+    color: $text-inverse;
+
+    @include from($bp-pc) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: 'head main';
+      align-content: stretch;
+      align-items: center;
+      column-gap: 4vw;
+      padding: 6vh 5vw;
+      background-size: cover;
+      text-align: left;
+    }
+  }
+
+  .att-tablet .att-tablet__head {
+    @include from($bp-pc) {
+      grid-area: head;
+      align-self: start;
+      align-items: flex-start;
+    }
+  }
+
+  .att-tablet__brand {
+    color: $text-inverse;
+    font-size: clamp(#{fs(subtitle)}, 2.4vw, #{fs(tablet-display)});
+  }
+
+  .att-tablet__title {
+    font-size: clamp(#{fs(tablet-display)}, 6vw, #{fs(tablet-display-lg) * 2});
+    line-height: 1.2;
+  }
+
+  .att-tablet__pray {
+    margin-top: sp(3);
+    font-size: clamp(#{fs(subtitle)}, 2.2vw, #{fs(tablet-display)});
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  // 날짜는 문구에 집중되게 뺌 (기본 화면에만)
+  .att-tablet__date {
+    display: none;
+  }
+
+  // QR 카드: QR 과 안내를 흰 카드 하나에
+  .att-tablet__main {
+    gap: sp(5);
+    width: auto;
+    max-width: 100%;
+    padding: sp(6);
+    border-radius: $radius-lg;
+    background: $bg-surface;
+    color: $text-primary;
+    text-align: center;
+
+    @include from($bp-pc) {
+      grid-area: main;
+      max-width: 36vw;
+      padding: sp(8);
+    }
+  }
+
+  .att-tablet.is-qr .att-tablet__main {
+    display: flex;
+  }
+
+  // QR 카드 제목: 아래 안내 문구보다 한 단계 크게
+  .att-tablet__card-title {
+    font-size: clamp(#{fs(title)}, 2.6vw, #{fs(tablet-display-lg)});
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+
+  .att-tablet__qr {
+    width: min(56vmin, 32vh);
+    height: min(56vmin, 32vh);
+    padding: 0;
+    border: 0;
+
+    @include from($bp-pc) {
+      width: min(54vh, 30vw);
+      height: min(54vh, 30vw);
+    }
+  }
+
+  .att-tablet .att-tablet__info {
+    align-self: center;
+    align-items: center;
+  }
+
+  .att-tablet__state {
+    font-size: clamp(#{fs(subtitle)}, 2vw, #{fs(tablet-display)});
+    line-height: 1.35;
+  }
+
+  .att-tablet__desc {
+    margin-top: sp(2);
+    font-size: clamp(#{fs(body)}, 1.4vw, #{fs(tablet-body)});
+  }
+
+  .att-tablet__time {
+    flex-direction: row;
+    align-items: baseline;
+    gap: sp(3);
+    margin-top: sp(3);
+  }
+
+  .att-tablet__time-label,
+  .att-tablet__time-value {
+    font-size: clamp(#{fs(body)}, 1.4vw, #{fs(tablet-body)});
+  }
+}
+
 // =========================================================
 // 관리자 화면 (admin/index.html, A05~A08)
 // 숫자 먼저, 표 다음. 표는 bp-lg 미만에서 한 줄 목록(공통 .att-table)
@@ -636,6 +778,17 @@
   // 커스텀 셀렉트 목록이 열린 확인창: 목록이 창 밖까지 보이게 (열린 동안만 JS 가 붙임)
   &__menu-open {
     overflow: visible;
+  }
+
+  // 확인창 버튼 줄 왼쪽 체크박스 (QR 띄우기: 예배 준비 화면으로 열기). 좁은 화면에서는 버튼 위
+  &__dialog-check {
+    margin-bottom: sp(2);
+    white-space: nowrap;
+
+    @include from($bp-tablet) {
+      align-self: center;
+      margin: 0 auto 0 0;
+    }
   }
 
   // 창 오른쪽 위 X (admin.js 가 모든 창에 넣음). 내용이 길어 스크롤해도 같은 자리에 보임

@@ -1862,6 +1862,121 @@ tr > .att-table__actions {
   }
 }
 
+.att-tablet__worship-only {
+  display: none;
+}
+
+.is-worship .att-tablet__basic-only {
+  display: none;
+}
+.is-worship .att-tablet__worship-only {
+  display: block;
+}
+.is-worship .att-tablet {
+  justify-content: flex-start;
+  gap: 2.4rem;
+  background: #0b1638 url("../img/worship-bg.webp") no-repeat center bottom;
+  background-size: max(100vw, 100vh) auto;
+  color: #ffffff;
+}
+@media (min-width: 1024px) {
+  .is-worship .att-tablet {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "head main";
+    align-content: stretch;
+    align-items: center;
+    column-gap: 4vw;
+    padding: 6vh 5vw;
+    background-size: cover;
+    text-align: left;
+  }
+}
+@media (min-width: 1024px) {
+  .is-worship .att-tablet .att-tablet__head {
+    grid-area: head;
+    align-self: start;
+    align-items: flex-start;
+  }
+}
+.is-worship .att-tablet__brand {
+  color: #ffffff;
+  font-size: clamp(2rem, 2.4vw, 4.8rem);
+}
+.is-worship .att-tablet__title {
+  font-size: clamp(4.8rem, 6vw, 11.2rem);
+  line-height: 1.2;
+}
+.is-worship .att-tablet__pray {
+  margin-top: 1.2rem;
+  font-size: clamp(2rem, 2.2vw, 4.8rem);
+  font-weight: 500;
+  line-height: 1.4;
+}
+.is-worship .att-tablet__date {
+  display: none;
+}
+.is-worship .att-tablet__main {
+  gap: 2rem;
+  width: auto;
+  max-width: 100%;
+  padding: 2.4rem;
+  border-radius: 1.6rem;
+  background: #ffffff;
+  color: #17202b;
+  text-align: center;
+}
+@media (min-width: 1024px) {
+  .is-worship .att-tablet__main {
+    grid-area: main;
+    max-width: 36vw;
+    padding: 3.2rem;
+  }
+}
+.is-worship .att-tablet.is-qr .att-tablet__main {
+  display: flex;
+}
+.is-worship .att-tablet__card-title {
+  font-size: clamp(2.6rem, 2.6vw, 5.6rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.is-worship .att-tablet__qr {
+  width: min(56vmin, 32vh);
+  height: min(56vmin, 32vh);
+  padding: 0;
+  border: 0;
+}
+@media (min-width: 1024px) {
+  .is-worship .att-tablet__qr {
+    width: min(54vh, 30vw);
+    height: min(54vh, 30vw);
+  }
+}
+.is-worship .att-tablet .att-tablet__info {
+  align-self: center;
+  align-items: center;
+}
+.is-worship .att-tablet__state {
+  font-size: clamp(2rem, 2vw, 4.8rem);
+  line-height: 1.35;
+}
+.is-worship .att-tablet__desc {
+  margin-top: 0.8rem;
+  font-size: clamp(1.7rem, 1.4vw, 2.8rem);
+}
+.is-worship .att-tablet__time {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 1.2rem;
+  margin-top: 1.2rem;
+}
+.is-worship .att-tablet__time-label,
+.is-worship .att-tablet__time-value {
+  font-size: clamp(1.7rem, 1.4vw, 2.8rem);
+}
+
 .att-admin {
   width: 100%;
   max-width: 112rem;
@@ -2231,6 +2346,16 @@ tr > .att-table__actions {
 }
 .att-admin__menu-open {
   overflow: visible;
+}
+.att-admin__dialog-check {
+  margin-bottom: 0.8rem;
+  white-space: nowrap;
+}
+@media (min-width: 768px) {
+  .att-admin__dialog-check {
+    align-self: center;
+    margin: 0 auto 0 0;
+  }
 }
 .att-admin__dialog-close {
   position: sticky;

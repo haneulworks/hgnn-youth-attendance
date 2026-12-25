@@ -419,6 +419,11 @@
     <h2 class="att-dialog__title" id="confirm-title"></h2>
     <p class="att-dialog__desc" id="confirm-desc"></p>
     <div class="att-dialog__actions">
+      <!-- QR 띄우기 확인창에서만 보임 (admin.js) -->
+      <div class="att-checkbox att-admin__dialog-check" id="confirm-check-box" hidden>
+        <input class="att-checkbox__input" type="checkbox" id="confirm-check">
+        <label class="att-checkbox__label" for="confirm-check" id="confirm-check-label"></label>
+      </div>
       <button class="att-btn att-btn--secondary" type="submit" value="cancel">취소</button>
       <button class="att-btn att-btn--primary" id="confirm-ok" type="submit" value="confirm"></button>
     </div>

@@ -340,7 +340,7 @@
       if (downOutside && outside(e) && !typedDialogs.has(dialog) && !dialog.querySelector('.is-loading')) dialog.close();
       downOutside = false;
     });
-    dialog.addEventListener('input', () => typedDialogs.add(dialog));
+    dialog.addEventListener('input', () => { if (dialog !== $('dialog-confirm')) typedDialogs.add(dialog); });
     dialog.addEventListener('reset', () => typedDialogs.delete(dialog)); // 등록을 마쳐 칸을 비웠을 때
 
     dialog.addEventListener('close', () => {
@@ -355,7 +355,7 @@
 
   document.querySelectorAll('dialog').forEach(wireDialog);
 
-  // 묻고 확인하면 true
+  // 묻고 확인하면 true. opts.check 가 있으면 체크박스를 보이고, 고른 값은 confirmChecked() 로 읽음
   const dialogConfirm = $('dialog-confirm');
   function confirmDialog(opts) {
     $('confirm-title').textContent = opts.title;
@@ -364,11 +364,18 @@
     const ok = $('confirm-ok');
     ok.textContent = opts.ok;
     ok.className = `att-btn ${opts.danger ? 'att-btn--danger' : 'att-btn--primary'}`;
+    $('confirm-check').checked = false;
+    $('confirm-check-label').textContent = opts.check || '';
+    $('confirm-check-box').hidden = !opts.check;
     dialogConfirm.returnValue = '';
     return new Promise((resolve) => {
       dialogConfirm.addEventListener('close', () => resolve(dialogConfirm.returnValue === 'confirm'), { once: true });
       openDialog(dialogConfirm, opts.opener);
     });
+  }
+
+  function confirmChecked() {
+    return $('confirm-check').checked;
   }
 
   // 비밀번호 칸 보기/숨기기 (로그인, 초기 비밀번호)
@@ -825,9 +832,11 @@
       title: '이 기기에서 QR 화면을 열까요?',
       desc: '다른 기기에 띄운 QR은 끊겨요.',
       ok: 'QR 띄우기',
+      check: '예배 준비 화면',
       opener: btn,
     });
     if (!ok) return;
+    const worship = confirmChecked();
     await withBusy(btn, '열고 있어요', async () => {
       const res = await call('att_admin_connect_tablet');
       if (!res.ok || typeof res.data !== 'string' || !res.data) {
@@ -836,6 +845,7 @@
       }
       let key = res.data;
       const url = new URL('../qr.html', location.href);
+      if (worship) url.searchParams.set('view', 'worship');
       url.hash = `key=${encodeURIComponent(key)}`;
       key = null;
       res.data = null;
@@ -2154,16 +2164,38 @@
       .sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko'));
   }
 
+  // 고른 기간의 총 주 수: 예배 요일(출석 설정)이 몇 번 있는지. 아직 오지 않은 주도 셈 (올해면 52주 또는 53주)
+  function totalWeeks() {
+    const [from, to] = statsRange || periodRange(statsPeriod === 'custom' ? 'year' : statsPeriod);
+    const day = settings ? Number(settings.service_weekday) : NaN;
+    const start = Date.parse(`${from}T00:00:00Z`);
+    const end = Date.parse(`${to}T00:00:00Z`);
+    if (!(day >= 0 && day <= 6) || !(start <= end)) return 0;
+    const first = (day - new Date(start).getUTCDay() + 7) % 7;
+    const days = Math.round((end - start) / 86400000);
+    return days < first ? 0 : Math.floor((days - first) / 7) + 1;
+  }
+
+  // 개근 창 설명: "올해 총 52주 · 지금까지 예배 4회" (사용자 결정 2026-12-26 A안)
+  // 총 주 수는 여기 한 번만. 학생 줄은 드린 예배 기준이라 52주와 비교하지 않음
+  function perfectSummary() {
+    const label = { year: '올해', half: Number(seoulToday().slice(5, 7)) <= 6 ? '상반기' : '하반기', month: '이번 달' }[statsPeriod]
+      || stats.range.textContent;
+    const held = `지금까지 예배 ${((statsData && statsData.sessions) || []).length}회`;
+    const weeks = totalWeeks();
+    return weeks ? `${label} 총 ${weeks}주 · ${held}` : `${label} ${held}`;
+  }
+
   function openPerfect() {
     const list = perfectList();
     stats.perfectTitle.textContent = `개근 학생 ${list.length}명`;
-    stats.perfectDesc.textContent = `${stats.range.textContent} 동안 한 번도 빠지지 않은 학생이에요.`;
+    stats.perfectDesc.textContent = perfectSummary();
     const rows = stats.perfectRows;
     rows.replaceChildren();
     list.forEach((s) => {
       const tr = el('tr');
       const name = statsNameCell(s);
-      const tdMeta = el('td', 'att-table__meta', `출석 ${Number(s.present) || 0}회`);
+      const tdMeta = el('td', 'att-table__meta', `${Number(s.present) || 0}회 개근`);
       const tdAct = el('td', 'att-table__actions');
       // 자세히: 개근 창을 닫고 상세 창을 엶. 상세 창을 닫으면 "명단 보기"로 포커스
       const btn = button('자세히', 'secondary', () => {
