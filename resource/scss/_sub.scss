@@ -180,7 +180,7 @@
 // =========================================================
 // 관리자 화면 (admin/index.html, A05~A08)
 // 숫자 먼저, 표 다음. 표는 bp-lg 미만에서 한 줄 목록(공통 .att-table)
-// - 최대 폭 $admin-max (bp-lg), 좌우 여백 sp(5) / sp(8) / sp(10) (가이드 3장)
+// - 최대 폭 $admin-max (bp-lg. 로그인·준비 중 화면은 $content-max 기둥), 좌우 여백 sp(5) / sp(8) / sp(10) (가이드 3장)
 // - 공통 클래스(.att-card, .att-btn 등)는 여기서 다시 선언하지 않고 att-admin__* 로만 배치
 // =========================================================
 .att-admin {
@@ -195,6 +195,18 @@
 
   @include from($bp-pc) {
     padding: sp(10) sp(10) sp(16);
+
+    // 로그인·준비 중 화면일 때만: 머리글과 카드를 같은 $content-max 기둥으로 화면 가로·세로 가운데 (사용자 결정 2026-12-25)
+    // 최대 폭 = 카드 폭 + 좌우 여백. 위아래 여백은 같게 해서 세로 가운데를 맞춤
+    &:has(> .att-admin__main > .att-admin__narrow:not([hidden])) {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      max-width: $content-max + sp(10) * 2;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding-bottom: sp(10);
+    }
   }
 
   // 상단: 교회 이름, 제목, 날짜 태그 / 오른쪽 로그아웃
@@ -247,9 +259,11 @@
     flex: none;
   }
 
-  // 로그인·준비 중 카드: 학생 화면과 같은 폭
+  // 로그인·준비 중 카드: bp-lg 미만은 꽉 차게, 이상은 $content-max (가운데 배치는 위 .att-admin:has())
   &__narrow {
-    max-width: $content-max;
+    @include from($bp-pc) {
+      max-width: $content-max;
+    }
   }
 
   &__form {
@@ -455,6 +469,49 @@
     margin-top: sp(5);
   }
 
+  // 오늘의 출석 명단 두 묶음 (사용자 결정 2026-12-26 B안): 위 출석 전(마감 뒤 결석), 아래 출석
+  // 묶음마다 h4 제목 + 표. 두 번째 묶음 위에 구분선
+  &__roster {
+    margin-top: sp(5);
+  }
+
+  &__roster-group + &__roster-group {
+    margin-top: sp(6);
+    padding-top: sp(6);
+    border-top: $border-width solid $border-default;
+  }
+
+  &__roster-title {
+    @include type(body, 700, 1.4);
+  }
+
+  &__roster-count {
+    color: $text-secondary;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__roster-table {
+    margin-top: sp(3);
+  }
+
+  // 표 모양(bp-lg)에서 출석 시각 열 폭을 고정해 두 표의 열 위치를 맞춤 (이름 열이 남는 폭)
+  &__roster-time {
+    @include from($bp-pc) {
+      width: 40%;
+    }
+  }
+
+  // 묶음 없이 한 줄만 보일 때(학생 없음, 고른 학년 없음)는 카드 머리 아래 여백만
+  &__roster > &__roster-table {
+    margin-top: 0;
+  }
+
+  // 빈 묶음 한 줄 ("모두 출석했어요."): 제목 아래 왼쪽 (표가 없으니 가운데 정렬 대신 제목과 같은 줄 시작)
+  &__roster-empty {
+    margin-top: sp(1);
+  }
+
   // 특정일: 쉼 체크박스 아래 시작·종료 줄
   &__special-times {
     margin-top: sp(4);
@@ -467,9 +524,9 @@
 
   // 학생 목록 검색: 휴대폰은 한 줄 전체, 태블릿 이상은 오른쪽
   // 카드 머리 조작 묶음 (학생 목록: 학년 셀렉트 + 이름 검색, 오늘의 출석 명단: 학년 셀렉트)
-  // - bp-lg 미만: 제목 아래 둘째 줄 전체 폭, 오른쪽 정렬 (사용자 결정 2026-12-25)
+  // - bp-tablet 미만: 제목 아래 둘째 줄 전체 폭, 오른쪽 정렬 (사용자 결정 2026-12-25)
   //   라벨은 모든 폭에서 칸 왼쪽(공통 .att-field--inline), 검색칸이 남는 폭을 채움
-  // - bp-lg 이상: 제목 오른쪽 한 줄 (남는 폭을 모두 쓰고 기준 폭 0 이라 줄이 넘어가지 않음)
+  // - bp-tablet 이상: 제목 오른쪽 한 줄 (사용자 요청 2026-12-25, 남는 폭을 모두 쓰고 기준 폭 0 이라 줄이 넘어가지 않음)
   &__head-tools {
     display: flex;
     align-items: flex-end;
@@ -478,11 +535,8 @@
     width: 100%;
 
     @include from($bp-tablet) {
-      align-items: center;
-    }
-
-    @include from($bp-pc) {
       flex: 1 1 0;
+      align-items: center;
       width: auto;
       min-width: 0;
     }
@@ -507,7 +561,7 @@
     min-width: 0;
 
     @include from($bp-tablet) {
-      flex: 0 1 $content-max;
+      flex: 0 1 $content-max * 0.6; // 라벨 포함 264px, 입력칸 약 200px (이름 서너 글자, 사용자 요청 2026-12-25)
     }
   }
 

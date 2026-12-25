@@ -131,7 +131,7 @@
           <div id="today-body" hidden>
             <dl class="att-stats att-admin__stats">
               <div class="att-stat"><dt class="att-stat__label">출석</dt><dd class="att-stat__value"><span id="stat-present">0</span><span class="att-stat__unit">명</span></dd></div>
-              <div class="att-stat"><dt class="att-stat__label">미확인</dt><dd class="att-stat__value"><span id="stat-none">0</span><span class="att-stat__unit">명</span></dd></div>
+              <div class="att-stat"><dt class="att-stat__label">출석 전</dt><dd class="att-stat__value"><span id="stat-none">0</span><span class="att-stat__unit">명</span></dd></div>
               <div class="att-stat"><dt class="att-stat__label">결석</dt><dd class="att-stat__value"><span id="stat-absent">0</span><span class="att-stat__unit">명</span></dd></div>
               <div class="att-stat"><dt class="att-stat__label">전체</dt><dd class="att-stat__value"><span id="stat-total">0</span><span class="att-stat__unit">명</span></dd></div>
             </dl>
@@ -159,13 +159,9 @@
           <div class="att-admin__card-head att-admin__card-head--center">
             <h3 class="att-card__title" id="today-list-title">명단 <span class="att-admin__count" id="today-count"></span></h3>
           </div>
-          <table class="att-table att-admin__table">
-            <caption>출석 명단</caption>
-            <thead>
-              <tr><th scope="col">이름</th><th scope="col">상태</th><th scope="col">출석 시각</th><th scope="col"><span class="sr-only">정정</span></th></tr>
-            </thead>
-            <tbody id="today-rows"></tbody>
-          </table>
+          <!-- 두 묶음 (사용자 결정 2026-12-26 B안): 위 "출석 전"(마감 뒤 "결석"), 아래 "출석".
+               묶음마다 h4 + 표 하나. 묶음 제목이 상태를 말해 주므로 상태 열은 없음 (admin.js 가 그림) -->
+          <div class="att-admin__roster" id="today-rows"></div>
         </section>
       </section>
 
@@ -266,7 +262,7 @@
         <!-- 예배·출석 시간 -->
         <section class="att-card" aria-labelledby="time-title">
           <h3 class="att-card__title" id="time-title">예배와 출석 시간</h3>
-          <p class="att-card__desc">다음 예배부터 적용돼요. 오늘만 바꾸려면 <span class="att-nowrap">'오늘의 출석'에서</span> 바꿔요.</p>
+          <p class="att-card__desc">다음 예배부터 적용돼요. 오늘만 바꾸려면 <span class="att-nowrap">'오늘의 출석'에서</span> 바꿔 주세요.</p>
 
           <form class="att-admin__form" id="form-time" novalidate>
             <div class="att-alert att-alert--error att-admin__alert" id="time-error" role="status" aria-live="polite"></div>
@@ -333,7 +329,7 @@
         <!-- 예비 QR (미리 인쇄용). 여기서 연 창에서만 새로 만들기 -->
         <section class="att-card" aria-labelledby="backup-card-title">
           <h3 class="att-card__title" id="backup-card-title">예비 QR</h3>
-          <p class="att-card__desc">QR 화면을 띄울 수 없는 날을 위해 미리 인쇄해 두세요. 쓰는 날에는 <span class="att-nowrap">'오늘의 출석'에서</span> 예비 QR 사용을 켜요.</p>
+          <p class="att-card__desc">QR 화면을 띄울 수 없는 날을 위해 미리 인쇄해 두세요. 사용하는 날에는 <span class="att-nowrap">'오늘의 출석'에서</span> 예비 QR 사용을 <span class="att-nowrap">켜 주세요.</span></p>
           <div class="att-admin__actions">
             <button class="att-btn att-btn--secondary" id="btn-settings-backup" type="button">예비 QR 보기</button>
           </div>
@@ -522,12 +518,12 @@
 
     <!-- 기간·요약 숫자 -->
     <section class="att-card" aria-labelledby="stats-period-title">
-      <!-- 학년 기능이 켜지면 admin.js 가 제목을 "기간 · 학년", 안내를 "고른 기간과 학년 기준"으로 바꾸고
+      <!-- 학년 기능이 켜지면 admin.js 가 안내를 "고른 기간과 학년 기준"으로 바꾸고
            머리 오른쪽 조건 묶음(기간 버튼 줄 옆)에 학년 셀렉트를 넣음 -->
       <!-- 머리: 왼쪽 제목·날짜 범위, 오른쪽 조건(기간 버튼 + 학년). PC 미만은 조건이 다음 줄 -->
       <div class="att-admin__card-head att-admin__card-head--center att-admin__stats-head">
         <div class="att-admin__head-text">
-          <h3 class="att-card__title" id="stats-period-title">기간</h3>
+          <h3 class="att-card__title" id="stats-period-title">출석 요약</h3>
           <p class="att-admin__sub"><span class="att-admin__time" id="stats-range"></span></p>
         </div>
         <div class="att-admin__conditions" id="stats-conditions">

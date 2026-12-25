@@ -4,23 +4,28 @@
 // =========================================================
 // 학생 화면 (index.html, status.html)
 // 한 화면에 한 가지 일만 보여줌
+// - 폭: bp-lg 미만은 화면에 꽉 차게, bp-lg 이상은 $content-max 가운데 (사용자 결정 2026-12-25)
+// - 좌우 여백: sp(5) / 태블릿 sp(8)(관리자 화면과 같게) / bp-lg sp(5)
 // =========================================================
 .att-page {
   width: 100%;
-  max-width: $content-max;
   margin: 0 auto;
   padding: sp(8) sp(5) sp(6);
 
   // 휴대폰: 내용을 위에 모으고 빈 공간은 아래로
-  // 태블릿 이상: 화면 가운데
+  // 태블릿 이상: 세로 가운데
   @include from($bp-tablet) {
     display: flex;
     flex-direction: column;
     justify-content: center;
     min-height: 100vh;
     min-height: 100dvh;
-    padding-top: sp(10);
-    padding-bottom: sp(10);
+    padding: sp(10) sp(8);
+  }
+
+  @include from($bp-pc) {
+    max-width: $content-max;
+    padding: sp(10) sp(5);
   }
 
   // 카드 바로 아래 안내 문구

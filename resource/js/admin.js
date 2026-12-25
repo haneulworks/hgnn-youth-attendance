@@ -566,65 +566,112 @@
   const STATUS_BADGE = {
     present: ['att-badge att-badge--present', '출석'],
     absent: ['att-badge att-badge--absent', '결석'],
-    none: ['att-badge att-badge--none', '미확인'],
+    none: ['att-badge att-badge--none', '출석 전'],
   };
 
   // 학년 거르기는 명단 보기만 바꿈 (위 숫자 요약·마감 인원은 전체 기준)
+  // 두 묶음 (사용자 결정 2026-12-26 B안): 위 "출석 전"(마감 뒤 "결석"), 아래 "출석". 묶음 안 순서는 받은 명단 순서
+  // 정정 버튼을 누르면 다시 그릴 때 학생이 다른 묶음으로 옮겨 가고, 포커스는 같은 data-focus-key(row:학생 id) 버튼으로 돌아감
   function renderTodayRows(all, closed) {
     const rows = $('today-rows');
-    syncLeadHead(rows);
     const filtering = groupsActive && todayGrade !== 'all';
     const list = filtering ? all.filter((s) => matchGrade(s, todayGrade)) : all;
     $('today-count').textContent = filtering ? `${gradeLabel(todayGrade)} ${list.length}명` : '';
     if (list.length === 0) {
-      const tr = el('tr');
-      const td = el('td', 'att-table__empty', filtering && all.length ? '고른 학년의 학생이 없어요.' : '등록된 학생이 없어요.');
-      td.colSpan = 4 + leadCols();
-      tr.appendChild(td);
-      rows.appendChild(tr);
+      // 묶음 없이 한 줄만 (지금처럼)
+      rows.appendChild(rosterTable('출석 명단', [], filtering && all.length ? '고른 학년의 학생이 없어요.' : '등록된 학생이 없어요.', closed));
       return;
     }
-    list.forEach((s) => {
-      const tr = el('tr');
-      const name = nameCell(s);
+    const waiting = list.filter((s) => s.status !== 'present');
+    const present = list.filter((s) => s.status === 'present');
+    const waitName = closed ? '결석' : '출석 전';
+    rows.append(
+      rosterGroup(waitName, waiting, closed ? '결석한 학생이 없어요.' : '모두 출석했어요.', closed),
+      rosterGroup('출석', present, '아직 출석한 학생이 없어요.', closed),
+    );
+  }
 
-      const badge = STATUS_BADGE[s.status] || STATUS_BADGE.none;
-      const tdState = el('td');
-      tdState.appendChild(el('span', badge[0], badge[1]));
+  function rosterGroup(name, list, emptyText, closed) {
+    const box = el('section', 'att-admin__roster-group');
+    const title = el('h4', 'att-admin__roster-title', `${name} `);
+    title.appendChild(el('span', 'att-admin__roster-count', `${list.length}명`));
+    box.appendChild(title);
+    if (list.length === 0) {
+      box.appendChild(el('p', 'att-table__empty att-admin__roster-empty', emptyText));
+      return box;
+    }
+    box.appendChild(rosterTable(`${name} 명단`, list, '', closed));
+    return box;
+  }
 
-      const meta = [];
-      if (s.status === 'present' && s.checked_at) meta.push(s.checked_at);
-      if (s.status === 'present') {
-        if (s.method === 'qr') meta.push('QR 출석');
-        else if (s.method === 'admin') meta.push('관리자 수동 입력');
-      }
-      const tdMeta = el('td', 'att-table__meta', meta.join(' · '));
-
-      // 정정: 출석이면 취소(마감 후에는 결석으로), 아니면 출석으로
-      const present = s.status === 'present';
-      const label = present ? (closed ? '결석으로' : '출석 취소') : '출석으로';
-      const tdAct = el('td', 'att-table__actions');
-      const btn = button(label, 'secondary', (b) => setRecord(b, s, !present));
-      btn.classList.add('att-btn--sm');
-      btn.setAttribute('aria-label', `${s.name} ${label}`);
-      focusKey(btn, `row:${s.id}`);
-      tdAct.appendChild(btn);
-
-      tr.append(...leadCells(s), name, tdState, tdMeta, tdAct);
-      rows.appendChild(tr);
+  // 표 하나: 학년(켜졌을 때) · 이름 · 출석 시각 · 정정. 비었으면 emptyText 한 줄
+  function rosterTable(caption, list, emptyText, closed) {
+    const table = el('table', 'att-table att-admin__roster-table');
+    table.appendChild(el('caption', '', caption));
+    const head = el('tr');
+    // 출석 시각 열은 두 표에서 같은 폭 (묶음마다 표가 따로라 열 위치가 어긋나지 않게)
+    [['이름'], ['출석 시각', false, 'att-admin__roster-time'], ['정정', true]].forEach(([text, hidden, cls]) => {
+      const th = el('th', cls || '', hidden ? '' : text);
+      th.scope = 'col';
+      if (hidden) th.appendChild(el('span', 'sr-only', text));
+      head.appendChild(th);
     });
+    table.createTHead().appendChild(head);
+    const body = el('tbody');
+    table.appendChild(body);
+    syncLeadHead(body);
+    if (list.length === 0) {
+      const tr = el('tr');
+      const td = el('td', 'att-table__empty', emptyText);
+      td.colSpan = 3 + leadCols();
+      tr.appendChild(td);
+      body.appendChild(tr);
+      return table;
+    }
+    list.forEach((s) => body.appendChild(rosterRow(s, closed)));
+    return table;
+  }
+
+  function rosterRow(s, closed) {
+    const tr = el('tr');
+    const name = nameCell(s);
+
+    const meta = [];
+    if (s.status === 'present' && s.checked_at) meta.push(s.checked_at);
+    if (s.status === 'present') {
+      if (s.method === 'qr') meta.push('QR 출석');
+      else if (s.method === 'admin') meta.push('관리자 수동 입력');
+    }
+    const tdMeta = el('td', 'att-table__meta', meta.join(' · '));
+
+    // 정정 (사용자 결정 2026-12-26): 출석 전·결석은 "출석 처리", 출석은 "출석 취소"(마감 뒤 "결석 처리")
+    const present = s.status === 'present';
+    const label = present ? (closed ? '결석 처리' : '출석 취소') : '출석 처리';
+    const tdAct = el('td', 'att-table__actions');
+    // 색 (사용자 결정 2026-12-26 4안): 출석 처리는 초록, 출석 취소·결석 처리는 빨강 (공통 수식어)
+    const btn = button(label, present ? 'danger-soft' : 'success-soft', (b) => setRecord(b, s, !present));
+    btn.classList.add('att-btn--sm');
+    btn.setAttribute('aria-label', `${s.name} ${label}`);
+    focusKey(btn, `row:${s.id}`);
+    tdAct.appendChild(btn);
+
+    tr.append(...leadCells(s), name, tdMeta, tdAct);
+    return tr;
   }
 
   function setRecord(btn, s, present) {
     if (!today) return;
     const sessionId = today.session_id;
+    const closed = today.state === 'closed';
     withBusy(btn, '', async () => {
       const res = await call('att_admin_set_record', { p_session: sessionId, p_student: s.id, p_present: present });
       if (!res.ok) {
         if (!res.auth) setMsg(todayMsg, res.message, true);
         return;
       }
-      setMsg(todayMsg, present ? `${s.name} 학생을 출석으로 바꿨어요.` : `${s.name} 학생의 출석을 취소했어요.`);
+      const msg = present ? `${s.name} 학생을 출석 처리했어요.`
+        : (closed ? `${s.name} 학생을 결석 처리했어요.` : `${s.name} 학생의 출석을 취소했어요.`);
+      setMsg(todayMsg, msg);
       await loadToday(today.date);
     });
   }
@@ -634,7 +681,7 @@
     const t = today;
     const ok = await confirmDialog({
       title: t.date === seoulToday() ? '오늘 출석을 마감할까요?' : `${dateLabel(t.date)} 출석을 마감할까요?`,
-      desc: `출석 ${count.present}명, 미확인 ${count.none}명이에요. 미확인은 결석으로 바뀌어요.`,
+      desc: `출석 ${count.present}명, 출석 전 ${count.none}명이에요. 출석 전 학생은 결석으로 바뀌어요.`,
       ok: '마감하기',
       opener: btn,
     });
@@ -1551,7 +1598,6 @@
       perfectRows: q('perfect-rows'),
       msg: q('stats-msg'),
       range: q('stats-range'),
-      periodTitle: q('stats-period-title'),
       basis: q('stats-basis'),
       conditions: q('stats-conditions'),
       periods: [...frag.querySelectorAll('[data-period]')],
@@ -2255,13 +2301,12 @@
     loadStats();
   }
 
-  // 출석 통계 학년 셀렉트: 기간 카드 안 (통계와 학년이 둘 다 켜졌을 때만). 제목·안내도 같이 바꿈
+  // 출석 통계 학년 셀렉트: 기간 카드 안 (통계와 학년이 둘 다 켜졌을 때만). 안내도 같이 바꿈
   function placeStatsGrade() {
     if (!stats) return;
     const on = groupsActive && groups.length > 0;
     if (on && !statsFilter.field.isConnected) stats.conditions.appendChild(statsFilter.field);
     if (!on) statsFilter.field.remove();
-    stats.periodTitle.textContent = on ? '기간 · 학년' : '기간';
     stats.basis.textContent = on
       ? '고른 기간과 학년 기준이에요. 장기 결석만 최근 예배부터 세요.'
       : '고른 기간 기준이에요. 장기 결석만 최근 예배부터 세요.';

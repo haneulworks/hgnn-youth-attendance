@@ -201,6 +201,32 @@ a:focus-visible {
 .att-btn--danger:active {
   background: #fef3f2;
 }
+.att-btn--success-soft {
+  border-color: #bbe5c8;
+  background: #f0fdf4;
+  color: #15803d;
+}
+@media (hover: hover) {
+  .att-btn--success-soft:hover {
+    background: #dcf5e3;
+  }
+}
+.att-btn--success-soft:active {
+  background: #dcf5e3;
+}
+.att-btn--danger-soft {
+  border-color: #f5c9c4;
+  background: #fef3f2;
+  color: #b42318;
+}
+@media (hover: hover) {
+  .att-btn--danger-soft:hover {
+    background: #fde4e1;
+  }
+}
+.att-btn--danger-soft:active {
+  background: #fde4e1;
+}
 .att-btn--block {
   display: flex;
   width: 100%;
@@ -1306,7 +1332,6 @@ tr > .att-table__actions {
 
 .att-page {
   width: 100%;
-  max-width: 44rem;
   margin: 0 auto;
   padding: 3.2rem 2rem 2.4rem;
 }
@@ -1317,8 +1342,13 @@ tr > .att-table__actions {
     justify-content: center;
     min-height: 100vh;
     min-height: 100dvh;
-    padding-top: 4rem;
-    padding-bottom: 4rem;
+    padding: 4rem 3.2rem;
+  }
+}
+@media (min-width: 1024px) {
+  .att-page {
+    max-width: 44rem;
+    padding: 4rem 2rem;
   }
 }
 .att-page__foot {
@@ -1802,6 +1832,15 @@ tr > .att-table__actions {
   .att-admin {
     padding: 4rem 4rem 6.4rem;
   }
+  .att-admin:has(> .att-admin__main > .att-admin__narrow:not([hidden])) {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    max-width: 52rem;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding-bottom: 4rem;
+  }
 }
 .att-admin__head {
   display: flex;
@@ -1851,8 +1890,10 @@ tr > .att-table__actions {
 .att-admin__logout {
   flex: none;
 }
-.att-admin__narrow {
-  max-width: 44rem;
+@media (min-width: 1024px) {
+  .att-admin__narrow {
+    max-width: 44rem;
+  }
 }
 .att-admin__form {
   margin-top: 2.4rem;
@@ -2022,6 +2063,38 @@ tr > .att-table__actions {
 .att-admin__table {
   margin-top: 2rem;
 }
+.att-admin__roster {
+  margin-top: 2rem;
+}
+.att-admin__roster-group + .att-admin__roster-group {
+  margin-top: 2.4rem;
+  padding-top: 2.4rem;
+  border-top: 1px solid #e1e6eb;
+}
+.att-admin__roster-title {
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.att-admin__roster-count {
+  color: #4a5563;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.att-admin__roster-table {
+  margin-top: 1.2rem;
+}
+@media (min-width: 1024px) {
+  .att-admin__roster-time {
+    width: 40%;
+  }
+}
+.att-admin__roster > .att-admin__roster-table {
+  margin-top: 0;
+}
+.att-admin__roster-empty {
+  margin-top: 0.4rem;
+}
 .att-admin__special-times {
   margin-top: 1.6rem;
 }
@@ -2037,12 +2110,8 @@ tr > .att-table__actions {
 }
 @media (min-width: 768px) {
   .att-admin__head-tools {
-    align-items: center;
-  }
-}
-@media (min-width: 1024px) {
-  .att-admin__head-tools {
     flex: 1 1 0;
+    align-items: center;
     width: auto;
     min-width: 0;
   }
@@ -2061,7 +2130,7 @@ tr > .att-table__actions {
 }
 @media (min-width: 768px) {
   .att-admin__search {
-    flex: 0 1 44rem;
+    flex: 0 1 26.4rem;
   }
 }
 .att-admin__stats-head {

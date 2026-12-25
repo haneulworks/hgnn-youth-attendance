@@ -90,6 +90,38 @@
     }
   }
 
+  // 연한 초록: 긍정 처리 ("출석 처리"). 연한 바탕 + 초록 글자·옅은 테두리
+  &--success-soft {
+    border-color: $border-success-soft;
+    background: $bg-success;
+    color: $text-success;
+
+    @media (hover: hover) {
+      &:hover {
+        background: $bg-success-hover;
+      }
+    }
+    &:active {
+      background: $bg-success-hover;
+    }
+  }
+
+  // 연한 빨강: 되돌리는 처리 ("출석 취소", "결석 처리"). --danger(흰 바탕 빨강 테두리, 삭제)보다 약함
+  &--danger-soft {
+    border-color: $border-danger-soft;
+    background: $bg-error;
+    color: $text-error;
+
+    @media (hover: hover) {
+      &:hover {
+        background: $bg-error-hover;
+      }
+    }
+    &:active {
+      background: $bg-error-hover;
+    }
+  }
+
   &--block {
     display: flex;
     width: 100%;
