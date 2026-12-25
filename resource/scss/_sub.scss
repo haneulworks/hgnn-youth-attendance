@@ -638,6 +638,46 @@
     overflow: visible;
   }
 
+  // 창 오른쪽 위 X (admin.js 가 모든 창에 넣음). 내용이 길어 스크롤해도 같은 자리에 보임
+  // 창 안쪽 여백 sp(6) 가운데 sp(3) 만큼 모서리 쪽으로 당기고, 아래도 당겨 설명 줄을 밀지 않게 함
+  &__dialog-close {
+    position: sticky;
+    top: -(sp(3)); // sticky 는 창 안쪽 여백 끝부터 재므로 여백만큼 올림
+    z-index: 1;
+    float: right;
+    width: 4.4rem;
+    height: 4.4rem;
+    margin: (-(sp(3))) (-(sp(3))) (-(sp(3))) sp(2);
+    border-radius: $radius-md;
+    background: $bg-surface;
+    color: $text-secondary;
+    @include focus-ring(0);
+
+    // X 모양: 가운데에서 엇갈린 선 두 개
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      width: 1.8rem;
+      height: 0.2rem;
+      margin: auto;
+      border-radius: $radius-full;
+      background: currentColor;
+      transform: rotate(45deg);
+    }
+
+    &::after {
+      transform: rotate(-45deg);
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        color: $text-primary;
+      }
+    }
+  }
+
   &__dialog-sub {
     margin-top: sp(5);
     @include type(body, 700, 1.4);

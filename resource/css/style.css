@@ -2232,6 +2232,41 @@ tr > .att-table__actions {
 .att-admin__menu-open {
   overflow: visible;
 }
+.att-admin__dialog-close {
+  position: sticky;
+  top: -1.2rem;
+  z-index: 1;
+  float: right;
+  width: 4.4rem;
+  height: 4.4rem;
+  margin: -1.2rem -1.2rem -1.2rem 0.8rem;
+  border-radius: 1.2rem;
+  background: #ffffff;
+  color: #4a5563;
+}
+.att-admin__dialog-close:focus-visible {
+  outline: 0.3rem solid #2457c5;
+  outline-offset: 0;
+}
+.att-admin__dialog-close::before, .att-admin__dialog-close::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 1.8rem;
+  height: 0.2rem;
+  margin: auto;
+  border-radius: 9999px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.att-admin__dialog-close::after {
+  transform: rotate(-45deg);
+}
+@media (hover: hover) {
+  .att-admin__dialog-close:hover {
+    color: #17202b;
+  }
+}
 .att-admin__dialog-sub {
   margin-top: 2rem;
   font-size: 1.7rem;

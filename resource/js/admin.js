@@ -301,10 +301,16 @@
   // 확인창 (<dialog>): 닫으면 연 버튼으로 포커스를 돌려줌
   // ---------------------------------------------------------
   const openers = new WeakMap();
+  const typedDialogs = new WeakSet(); // 열고 나서 입력하거나 고른 창 (바깥을 눌러도 닫지 않음)
 
   function openDialog(dialog, opener) {
     openers.set(dialog, opener || document.activeElement);
+    typedDialogs.delete(dialog);
     dialog.showModal();
+    // 첫 포커스는 X 가 아니라 아래 버튼 줄의 첫 버튼 (autofocus 가 있는 창은 그대로)
+    if (document.activeElement && document.activeElement.classList.contains('att-admin__dialog-close')) {
+      dialog.querySelector('.att-dialog__actions button').focus();
+    }
   }
 
   function closeAllDialogs() {
@@ -312,7 +318,31 @@
   }
 
   // 나중에 문서에 넣는 창(출석 통계의 학생 상세)도 같은 방식으로 연결
+  // 모든 창: 오른쪽 위 X, 바깥(어두운 곳) 누르면 닫기 (사용자 요청 2026-12-26)
   function wireDialog(dialog) {
+    const x = el('button', 'att-admin__dialog-close att-admin__no-print');
+    x.type = 'button';
+    x.setAttribute('aria-label', '닫기');
+    x.setAttribute('data-dialog-cancel', '');
+    dialog.prepend(x);
+
+    // 누르기 시작한 곳과 뗀 곳이 모두 바깥일 때만 (글자를 끌어 고르다 밖에서 떼면 닫지 않음)
+    // 입력한 내용이 있거나 처리 중이면 닫지 않음
+    const outside = (e) => {
+      const r = dialog.getBoundingClientRect();
+      return e.target === dialog
+        && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+    };
+    let downOutside = false;
+    dialog.addEventListener('pointerdown', (e) => { downOutside = outside(e); });
+    dialog.addEventListener('click', (e) => {
+      if (e.target.closest('[role="option"]')) typedDialogs.add(dialog);
+      if (downOutside && outside(e) && !typedDialogs.has(dialog) && !dialog.querySelector('.is-loading')) dialog.close();
+      downOutside = false;
+    });
+    dialog.addEventListener('input', () => typedDialogs.add(dialog));
+    dialog.addEventListener('reset', () => typedDialogs.delete(dialog)); // 등록을 마쳐 칸을 비웠을 때
+
     dialog.addEventListener('close', () => {
       const opener = openers.get(dialog);
       openers.delete(dialog);
