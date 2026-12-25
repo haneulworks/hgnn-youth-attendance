@@ -606,26 +606,29 @@
     );
   }
 
-  function rosterGroup(name, list, emptyText, closed) {
+  // viewOnly: 정정 버튼 없이 보기만 (출석 통계의 날짜별 명단 창)
+  function rosterGroup(name, list, emptyText, closed, viewOnly) {
     const box = el('section', 'att-admin__roster-group');
-    const title = el('h4', 'att-admin__roster-title', `${name} `);
+    const title = el(viewOnly ? 'h3' : 'h4', 'att-admin__roster-title', `${name} `);
     title.appendChild(el('span', 'att-admin__roster-count', `${list.length}명`));
     box.appendChild(title);
     if (list.length === 0) {
       box.appendChild(el('p', 'att-table__empty att-admin__roster-empty', emptyText));
       return box;
     }
-    box.appendChild(rosterTable(`${name} 명단`, list, '', closed));
+    box.appendChild(rosterTable(`${name} 명단`, list, '', closed, viewOnly));
     return box;
   }
 
   // 표 하나: 학년(켜졌을 때) · 이름 · 출석 시각 · 정정. 비었으면 emptyText 한 줄
-  function rosterTable(caption, list, emptyText, closed) {
+  function rosterTable(caption, list, emptyText, closed, viewOnly) {
     const table = el('table', 'att-table att-admin__roster-table');
     table.appendChild(el('caption', '', caption));
     const head = el('tr');
     // 출석 시각 열은 두 표에서 같은 폭 (묶음마다 표가 따로라 열 위치가 어긋나지 않게)
-    [['이름'], ['출석 시각', false, 'att-admin__roster-time'], ['정정', true]].forEach(([text, hidden, cls]) => {
+    const cols = [['이름'], ['출석 시각', false, 'att-admin__roster-time'], ['정정', true]];
+    if (viewOnly) cols.pop();
+    cols.forEach(([text, hidden, cls]) => {
       const th = el('th', cls || '', hidden ? '' : text);
       th.scope = 'col';
       if (hidden) th.appendChild(el('span', 'sr-only', text));
@@ -638,16 +641,16 @@
     if (list.length === 0) {
       const tr = el('tr');
       const td = el('td', 'att-table__empty', emptyText);
-      td.colSpan = 3 + leadCols();
+      td.colSpan = cols.length + leadCols();
       tr.appendChild(td);
       body.appendChild(tr);
       return table;
     }
-    list.forEach((s) => body.appendChild(rosterRow(s, closed)));
+    list.forEach((s) => body.appendChild(rosterRow(s, closed, viewOnly)));
     return table;
   }
 
-  function rosterRow(s, closed) {
+  function rosterRow(s, closed, viewOnly) {
     const tr = el('tr');
     const name = nameCell(s);
 
@@ -658,6 +661,10 @@
       else if (s.method === 'admin') meta.push('관리자 수동 입력');
     }
     const tdMeta = el('td', 'att-table__meta', meta.join(' · '));
+    if (viewOnly) {
+      tr.append(...leadCells(s), name, tdMeta);
+      return tr;
+    }
 
     // 정정 (사용자 결정 2026-12-26): 출석 전·결석은 "출석 처리", 출석은 "출석 취소"(마감 뒤 "결석 처리")
     const present = s.status === 'present';
@@ -1612,6 +1619,7 @@
   let statsData = null;     // att_admin_stats 응답
   let statsSeq = 0;
   let detailSeq = 0;
+  let daySeq = 0;
   let statsPeriod = 'year'; // year(기본) | half | month | custom(기간 설정). 버튼 순서도 같음 (사용자 결정 2026-12-25)
   let statsRange = null;     // [from, to] 'YYYY-MM-DD'
   // 학생별 기록 정렬. null = 기본 (학년 기능 켜짐 → 학년순, 꺼짐 → 이름순, 사용자 결정 2026-12-25)
@@ -1632,6 +1640,11 @@
       panel: q('panel-stats'),
       dialog: q('dialog-detail'),
       perfectDialog: q('dialog-perfect'),
+      dayDialog: q('dialog-day'),
+      dayTitle: q('day-title'),
+      dayDesc: q('day-desc'),
+      dayError: q('day-error'),
+      dayRows: q('day-rows'),
       perfectValue: q('stats-perfect-value'),
       perfectMore: el('dd', 'att-admin__stat-more'),
       perfectBtn: el('button', 'att-text-btn', '명단 보기'),
@@ -1726,6 +1739,12 @@
     wireDialog(s.perfectDialog);
     s.perfectDialog.addEventListener('close', () => s.perfectRows.replaceChildren());
 
+    wireDialog(s.dayDialog);
+    s.dayDialog.addEventListener('close', () => {
+      daySeq += 1;
+      s.dayRows.replaceChildren();
+    });
+
     wireDialog(s.dialog);
     s.dialog.addEventListener('close', () => {
       detailSeq += 1;
@@ -1747,18 +1766,21 @@
       todayLi.after(stats.tab);
       $('panel-today').after(stats.panel);
       document.body.insertBefore(stats.perfectDialog, $('tpl-stats'));
+      document.body.insertBefore(stats.dayDialog, $('tpl-stats'));
       document.body.insertBefore(stats.dialog, $('tpl-stats'));
       stats.panel.hidden = currentTab() !== 'stats';
       placeStatsGrade();
     } else if (!on && inDoc) {
       if (stats.dialog.open) stats.dialog.close();
       if (stats.perfectDialog.open) stats.perfectDialog.close();
+      if (stats.dayDialog.open) stats.dayDialog.close();
       statsSeq += 1;
       statsData = null;
       stats.tab.remove();
       stats.panel.remove();
       stats.dialog.remove();
       stats.perfectDialog.remove();
+      stats.dayDialog.remove();
       stats.perfectMore.remove();
       stats.daysMore.remove();
       [stats.days, stats.months, stats.absentRows, stats.rows].forEach((n) => n.replaceChildren());
@@ -1913,7 +1935,14 @@
     list.forEach((x) => {
       const p = Number(x.present) || 0;
       const a = Number(x.absent) || 0;
-      stats.days.appendChild(barRow(dateLabel(x.date), p, p + a, `출석 ${p}명 · 결석 ${a}명`));
+      const row = barRow(dateLabel(x.date), p, p + a, `출석 ${p}명 · 결석 ${a}명`);
+      const btn = el('button', 'att-text-btn att-admin__bar-more', '명단');
+      btn.type = 'button';
+      btn.setAttribute('aria-haspopup', 'dialog');
+      btn.setAttribute('aria-label', `${dateLabel(x.date)} 명단`);
+      btn.addEventListener('click', () => openDay(btn, x.date));
+      row.appendChild(btn);
+      stats.days.appendChild(row);
     });
     if (many) {
       stats.daysBtn.textContent = daysOpen ? '접기' : `전체 보기 (${all.length}개)`;
@@ -1923,6 +1952,33 @@
       if (document.activeElement === stats.daysBtn) stats.panel.querySelector('[data-period][aria-pressed="true"]').focus();
       stats.daysMore.remove();
     }
+  }
+
+  // 날짜별 명단 창: 그날 결석한 학생이 위, 출석한 학생이 아래 (보기만, 정정은 오늘의 출석에서)
+  // 통계에서 고른 학년이 있으면 막대 숫자와 맞게 그 학년만
+  async function openDay(btn, date) {
+    const mine = ++daySeq;
+    stats.dayTitle.textContent = `${dateLabel(date)} 명단`;
+    stats.dayDesc.textContent = '불러오고 있어요.';
+    stats.dayError.textContent = '';
+    stats.dayRows.replaceChildren();
+    openDialog(stats.dayDialog, btn);
+    const res = await call('att_admin_today', { p_date: date });
+    if (mine !== daySeq || !stats.dayDialog.open) return;
+    if (!res.ok || !res.data || !Array.isArray(res.data.students)) {
+      stats.dayDesc.textContent = '';
+      if (!res.auth) stats.dayError.textContent = res.ok ? '명단을 찾을 수 없어요. 새로고침해 주세요.' : res.message;
+      return;
+    }
+    const filtering = groupsActive && statsGrade !== 'all';
+    const list = filtering ? res.data.students.filter((s) => matchGrade(s, statsGrade)) : res.data.students;
+    const absent = list.filter((s) => s.status === 'absent');
+    const present = list.filter((s) => s.status === 'present');
+    stats.dayDesc.textContent = `${filtering ? `${gradeLabel(statsGrade)} ` : ''}출석 ${present.length}명, 결석 ${absent.length}명`;
+    stats.dayRows.append(
+      rosterGroup('결석', absent, '결석한 학생이 없어요.', true, true),
+      rosterGroup('출석', present, '출석한 학생이 없어요.', true, true),
+    );
   }
 
   // 월별 평균 출석 인원: 최근 달이 위. 막대는 가장 높은 달 기준

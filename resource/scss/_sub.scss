@@ -783,6 +783,34 @@
     }
   }
 
+  // 날짜별 출석: 줄 오른쪽 끝에 "명단" 글자 버튼. 버튼 높이가 줄 간격을 대신함
+  &__bars--more {
+    row-gap: sp(2);
+
+    @include from($bp-tablet) {
+      grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+      row-gap: 0;
+    }
+  }
+
+  &__bars--more &__bar-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'label value more'
+      'bar bar more';
+
+    @include from($bp-tablet) {
+      grid-template-columns: subgrid;
+      grid-template-areas: 'label bar value more';
+    }
+  }
+
+  // 글자 버튼 안쪽 여백만큼 당겨 글자 끝을 카드 안쪽 선에 맞춤
+  &__bar-more {
+    grid-area: more;
+    margin-right: -(sp(3));
+  }
+
   &__bar-label {
     grid-area: label;
     @include type(caption, 600, 1.4);

@@ -314,7 +314,7 @@
         <!-- 예비 QR (미리 인쇄용). 여기서 연 창에서만 새로 만들기 -->
         <section class="att-card" aria-labelledby="backup-card-title">
           <h3 class="att-card__title" id="backup-card-title">예비 QR</h3>
-          <p class="att-card__desc">미리 인쇄해 두세요.</p>
+          <p class="att-card__desc">QR 화면이 안 될 때만 쓰세요.</p>
           <div class="att-admin__actions">
             <button class="att-btn att-btn--secondary" id="btn-settings-backup" type="button">예비 QR 보기</button>
           </div>
@@ -580,7 +580,7 @@
     <div class="att-admin__stats-cols" id="stats-charts" hidden>
       <section class="att-card" aria-labelledby="stats-days-title">
         <h3 class="att-card__title" id="stats-days-title">날짜별 출석</h3>
-        <ol class="att-admin__bars" id="stats-days"></ol>
+        <ol class="att-admin__bars att-admin__bars--more" id="stats-days"></ol>
       </section>
 
       <section class="att-card" aria-labelledby="stats-months-title">
@@ -644,6 +644,19 @@
         </thead>
         <tbody id="perfect-rows"></tbody>
       </table>
+    </div>
+    <div class="att-dialog__actions">
+      <button class="att-btn att-btn--secondary" type="button" data-dialog-cancel>닫기</button>
+    </div>
+  </dialog>
+
+  <!-- 날짜별 명단: 그날 결석·출석 학생 (보기만) -->
+  <dialog class="att-dialog" id="dialog-day" aria-labelledby="day-title" aria-describedby="day-desc">
+    <h2 class="att-dialog__title" id="day-title" tabindex="-1" autofocus></h2>
+    <p class="att-dialog__desc" id="day-desc" role="status"></p>
+    <div class="att-dialog__body">
+      <div class="att-alert att-alert--error" id="day-error" role="status" aria-live="polite"></div>
+      <div id="day-rows"></div>
     </div>
     <div class="att-dialog__actions">
       <button class="att-btn att-btn--secondary" type="button" data-dialog-cancel>닫기</button>

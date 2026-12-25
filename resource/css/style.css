@@ -2345,6 +2345,29 @@ tr > .att-table__actions {
     grid-template-areas: "label bar value";
   }
 }
+.att-admin__bars--more {
+  row-gap: 0.8rem;
+}
+@media (min-width: 768px) {
+  .att-admin__bars--more {
+    grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+    row-gap: 0;
+  }
+}
+.att-admin__bars--more .att-admin__bar-row {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "label value more" "bar bar more";
+}
+@media (min-width: 768px) {
+  .att-admin__bars--more .att-admin__bar-row {
+    grid-template-columns: subgrid;
+    grid-template-areas: "label bar value more";
+  }
+}
+.att-admin__bar-more {
+  grid-area: more;
+  margin-right: -1.2rem;
+}
 .att-admin__bar-label {
   grid-area: label;
   font-size: 1.4rem;
