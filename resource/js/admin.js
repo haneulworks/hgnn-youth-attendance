@@ -149,7 +149,8 @@
       return { ok: false, auth: true, message: '' };
     }
     // 서버가 던진 한국어 문구는 code 가 있음. 없으면 연결 문제로 봄
-    return { ok: false, message: error.code && error.message ? error.message : NETWORK_TEXT };
+    // 초기 비밀번호 카드는 학생 관리로 옮겨서, 서버 문구의 옛 위치(출석 설정)는 빼고 보여 줌
+    return { ok: false, message: error.code && error.message ? error.message.replace('출석 설정에서 초기 비밀번호를', '초기 비밀번호를') : NETWORK_TEXT };
   }
 
   // ---------------------------------------------------------
@@ -180,7 +181,7 @@
     resetTodayAuto();
     students = [];
     closeAllDialogs();
-    ['today-rows', 'students-rows', 'unclosed-dates', 'today-tools', 'today-guide'].forEach((id) => $(id).replaceChildren());
+    ['today-rows', 'students-rows', 'unclosed-dates', 'today-tools', 'today-more-tools', 'today-guide'].forEach((id) => $(id).replaceChildren());
     specialRows.replaceChildren();
     $('set-pin').value = '';
     setSecretVisible($('form-pin').querySelector('[data-secret-toggle]'), $('set-pin'), false);
@@ -289,7 +290,7 @@
 
     if (tab === 'today') loadToday();
     else scheduleAuto(); // 다른 탭이면 자동 갱신 멈춤
-    if (tab === 'students') loadStudents();
+    if (tab === 'students') { loadStudents(); loadPin(); }
     if (tab === 'settings') loadSettings(true);
     if (tab === 'stats') loadStats();
   }
@@ -469,7 +470,7 @@
   function focusedKey() {
     const a = document.activeElement;
     if (!a || !a.dataset || !a.dataset.focusKey) return '';
-    return $('today-rows').contains(a) || $('today-tools').contains(a) ? a.dataset.focusKey : '';
+    return ['today-rows', 'today-tools', 'today-more-tools'].some((id) => $(id).contains(a)) ? a.dataset.focusKey : '';
   }
 
   function focusKey(btn, key) {
@@ -479,7 +480,7 @@
 
   function restoreFocus(key) {
     if (!key) return;
-    const target = [...document.querySelectorAll('#today-rows [data-focus-key], #today-tools [data-focus-key]')]
+    const target = [...document.querySelectorAll('#today-rows [data-focus-key], #today-tools [data-focus-key], #today-more-tools [data-focus-key]')]
       .find((b) => b.dataset.focusKey === key);
     if (target) target.focus({ preventScroll: true });
   }
@@ -519,6 +520,8 @@
     $('today-body').hidden = empty;
     $('today-list-card').hidden = empty;
     $('today-tools').replaceChildren();
+    $('today-more-tools').replaceChildren();
+    $('today-more').hidden = true;
     $('today-rows').replaceChildren();
     $('today-backup').hidden = true;
     if (empty) return;
@@ -531,11 +534,12 @@
     $('stat-absent').textContent = String(count.absent);
     $('stat-total').textContent = String(list.length);
 
-    // 도구: 종료 시각 바꾸기, 예비 QR 보기, 마감
+    // 도구: 마감은 숫자 아래, 종료 시각 변경·예비 QR 은 명단 아래 카드
     const closed = t.state === 'closed';
     const tools = $('today-tools');
     if (isToday && !closed) {
-      tools.appendChild(focusKey(button('종료 시각 바꾸기', 'secondary', (btn) => openExtend(btn)), 'tool:extend'));
+      $('today-more').hidden = false;
+      $('today-more-tools').appendChild(focusKey(button('종료 시각 변경', 'secondary', (btn) => openExtend(btn)), 'tool:extend'));
       $('today-backup').hidden = false;
       $('backup-on').checked = !!t.backup_qr_enabled;
       setBackupView(!!t.backup_qr_enabled);
@@ -709,7 +713,7 @@
     });
   }
 
-  // 종료 시각 바꾸기 (오늘만, att_admin_extend)
+  // 종료 시각 변경 (오늘만, att_admin_extend)
   const dialogExtend = $('dialog-extend');
   const extendTime = $('extend-time');
   const extendError = $('extend-error');
@@ -1011,6 +1015,19 @@
   const addName = $('add-name');
   const addConfirm = $('add-confirm');
   const addError = $('add-error');
+  const addMsg = $('add-msg');
+  const dialogAdd = $('dialog-add');
+
+  $('btn-add-open').addEventListener('click', (e) => {
+    setMsg(addMsg, '');
+    setError(addError, '', [addName]);
+    openDialog(dialogAdd, e.currentTarget);
+  });
+
+  dialogAdd.addEventListener('close', () => {
+    addGrade.close();
+    formAdd.reset();
+  });
 
   formAdd.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -1029,6 +1046,7 @@
       return;
     }
     setError(addError, '', [addName]);
+    setMsg(addMsg, '');
     withBusy(btn, '등록하고 있어요', async () => {
       const useGrade = groupsActive && addGrade.field.isConnected;
       const grade = useGrade ? (addGrade.value || '') : '';
@@ -1042,9 +1060,9 @@
       formAdd.reset();
       // 같은 학년을 이어서 등록하기 쉽게 고른 학년은 남겨 둠
       if (useGrade) addGrade.value = grade;
-      setMsg(studentsMsg, `${name} 학생을 등록했어요. 처음 출석할 때 초기 비밀번호를 입력해요.`);
+      setMsg(dialogAdd.open ? addMsg : studentsMsg, `${name} 학생을 등록했어요. 처음 출석할 때 초기 비밀번호를 입력해요.`);
       await loadStudents();
-      addName.focus();
+      if (dialogAdd.open) addName.focus();
     });
   });
 
@@ -1307,9 +1325,9 @@
   const pinError = $('pin-error');
 
   // 초기 비밀번호는 입력칸에만 넣고 변수에는 남기지 않음
-  function keepSettings(data, fill) {
+  function keepSettings(data, fillPin) {
     const c = data && typeof data === 'object' ? data : {};
-    if (fill) setPin.value = typeof c.initial_pin === 'string' ? c.initial_pin : '';
+    if (fillPin) setPin.value = typeof c.initial_pin === 'string' ? c.initial_pin : '';
     delete c.initial_pin;
     settings = c;
     syncStats();
@@ -1323,9 +1341,24 @@
       if (!res.auth) setMsg(settingsMsg, res.message, true);
       return;
     }
-    keepSettings(res.data, fill);
+    keepSettings(res.data);
     if (fill) fillSettings();
     renderSpecial();
+  }
+
+  // 초기 비밀번호 카드 (학생 관리 탭, 사용자 결정 2026-12-25)
+  async function loadPin() {
+    const res = await call('att_admin_settings');
+    if (!res.ok) {
+      if (!res.auth) setMsg(studentsMsg, res.message, true);
+      return;
+    }
+    keepSettings(res.data, true);
+    setError(pinError, '', [setPin]);
+    $('set-pin-caption').textContent = setPin.value
+      ? '바꾸면 그다음 등록·초기화부터 적용돼요.'
+      : '아직 정하지 않았어요. 정해야 학생을 등록할 수 있어요.';
+    setSecretVisible($('form-pin').querySelector('[data-secret-toggle]'), setPin, false);
   }
 
   function fillSettings() {
@@ -1336,11 +1369,6 @@
     setClose.value = hhmm(c.close_time);
     setAbsent.value = c.absent_weeks != null ? String(c.absent_weeks) : '';
     setError(timeError, '', [setService, setOpen, setClose, setAbsent]);
-    setError(pinError, '', [setPin]);
-    $('set-pin-caption').textContent = setPin.value
-      ? '바꾸면 그다음 등록·초기화부터 적용돼요.'
-      : '아직 정하지 않았어요. 정해야 학생을 등록할 수 있어요.';
-    setSecretVisible($('form-pin').querySelector('[data-secret-toggle]'), setPin, false);
 
     document.querySelectorAll('[data-feature]').forEach((input) => {
       input.checked = !!c[input.dataset.feature];
@@ -1412,7 +1440,8 @@
         return;
       }
       $('set-pin-caption').textContent = '바꾸면 그다음 등록·초기화부터 적용돼요.';
-      setMsg(settingsMsg, '저장했어요. 그다음 등록·초기화부터 적용돼요.');
+      setMsg(studentsMsg, '저장했어요. 그다음 등록·초기화부터 적용돼요.');
+      studentsMsg.scrollIntoView({ block: 'nearest' });
     });
   });
 
@@ -2212,14 +2241,16 @@
   studentsTool.appendChild(studentsFilter.field);
   const todayFilter = customSelect({ label: '학년', value: 'all', size: 'sm', inline: true, onChange: (v) => pickTodayGrade(v) });
   todayFilter.field.classList.add('att-admin__grade-filter');
-  const todayTools = el('div', 'att-admin__head-tools');
+  const todayTools = el('div', 'att-admin__head-tools att-admin__head-tools--auto');
   todayTools.appendChild(todayFilter.field);
   // 출석 통계 학년: 기간 카드 안 기간 버튼 줄 옆 (고르면 아래 통계가 모두 그 학년 기준)
   const statsFilter = customSelect({ label: '학년', value: 'all', size: 'sm', inline: true, onChange: (v) => pickStatsGrade(v) });
   statsFilter.field.classList.add('att-admin__grade-filter');
 
   // 학생 등록·수정 학년 칸. 켜지면 이름 칸과 한 줄(.att-field-row: 태블릿 이상 2열, 휴대폰 위아래)
-  const addGrade = customSelect({ label: '학년', value: '' });
+  const addGrade = customSelect({
+    label: '학년', value: '', onToggle: (open) => dialogAdd.classList.toggle('att-admin__menu-open', open),
+  });
   const addRow = el('div', 'att-field-row');
   // 목록이 열린 동안만 창의 overflow 를 풀어 목록이 창 밖까지 보이게 함 (창 안 스크롤로 잘리지 않게)
   const editGrade = customSelect({

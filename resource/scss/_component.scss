@@ -1172,17 +1172,23 @@ select.att-field__input {
   border-bottom: $border-width solid $border-default;
   scrollbar-width: thin;
 
+  // 휴대폰: 메뉴 네 개가 한 화면에 들어오게 고르게 나눔 (사용자 결정 2026-12-25)
   &__list {
     display: flex;
-    gap: sp(1);
+    justify-content: space-between;
     min-width: max-content;
+
+    @include from($bp-tablet) {
+      justify-content: flex-start;
+      gap: sp(1);
+    }
   }
 
   &__item {
     display: inline-flex;
     align-items: center;
     min-height: $tab-height;
-    padding: 0 sp(4);
+    padding: 0 sp(1);
     border-bottom: $tab-indicator solid transparent;
     border-radius: $radius-sm $radius-sm 0 0;
     color: $text-secondary;
@@ -1191,6 +1197,10 @@ select.att-field__input {
     transition: color $duration-fast, border-color $duration-fast;
     // 스크롤 상자에 잘리지 않게 안쪽으로 그림
     @include focus-ring(-$focus-width);
+
+    @include from($bp-tablet) {
+      padding: 0 sp(4);
+    }
 
     @media (hover: hover) {
       &:hover {

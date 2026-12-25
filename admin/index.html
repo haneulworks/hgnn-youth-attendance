@@ -138,19 +138,6 @@
             </dl>
 
             <div class="att-admin__tools" id="today-tools"></div>
-
-            <!-- 예비 QR 사용: 스위치가 켜져 있을 때만 "예비 QR 보기" (공통 .att-switch--with-action: 글자·토글만 스위치, 버튼은 따로) -->
-            <div class="att-admin__backup" id="today-backup" hidden>
-              <div class="att-switch att-switch--with-action">
-                <input class="att-switch__input" type="checkbox" role="switch" id="backup-on" aria-describedby="backup-on-desc">
-                <label class="att-switch__label" for="backup-on">
-                  <span class="att-switch__text">오늘 예비 QR 사용</span>
-                </label>
-                <button class="att-btn att-btn--secondary att-btn--sm att-switch__action" id="btn-today-backup" type="button" hidden>예비 QR 보기</button>
-                <label class="att-switch__toggle" for="backup-on"><span class="att-switch__track" aria-hidden="true"></span></label>
-                <p class="att-switch__desc" id="backup-on-desc">QR 화면을 띄울 수 없을 때 켜 주세요.</p>
-              </div>
-            </div>
           </div>
         </section>
 
@@ -164,6 +151,25 @@
                묶음마다 h4 + 표 하나. 묶음 제목이 상태를 말해 주므로 상태 열은 없음 (admin.js 가 그림) -->
           <div class="att-admin__roster" id="today-rows"></div>
         </section>
+
+        <!-- 가끔 쓰는 일: 종료 시각, 예비 QR (오늘 마감 전에만. 사용자 결정 2026-12-25) -->
+        <section class="att-card" id="today-more" aria-labelledby="today-more-title" hidden>
+          <h3 class="att-card__title" id="today-more-title">오늘만 예외</h3>
+          <div class="att-admin__actions" id="today-more-tools"></div>
+
+          <!-- 예비 QR 사용: 스위치가 켜져 있을 때만 "예비 QR 보기" (공통 .att-switch--with-action: 글자·토글만 스위치, 버튼은 따로) -->
+          <div class="att-admin__backup" id="today-backup" hidden>
+            <div class="att-switch att-switch--with-action">
+              <input class="att-switch__input" type="checkbox" role="switch" id="backup-on" aria-describedby="backup-on-desc">
+              <label class="att-switch__label" for="backup-on">
+                <span class="att-switch__text">오늘 예비 QR 사용</span>
+              </label>
+              <button class="att-btn att-btn--secondary att-btn--sm att-switch__action" id="btn-today-backup" type="button" hidden>예비 QR 보기</button>
+              <label class="att-switch__toggle" for="backup-on"><span class="att-switch__track" aria-hidden="true"></span></label>
+              <p class="att-switch__desc" id="backup-on-desc">QR 화면을 띄울 수 없을 때 켜 주세요.</p>
+            </div>
+          </div>
+        </section>
       </section>
 
       <!-- A07 학생 관리 -->
@@ -172,29 +178,9 @@
 
         <div class="att-alert att-alert--info" id="students-msg" role="status" aria-live="polite"></div>
 
-        <section class="att-card" aria-labelledby="add-title">
-          <h3 class="att-card__title" id="add-title">학생 등록</h3>
-
-          <form class="att-admin__form" id="form-add" novalidate>
-            <div class="att-alert att-alert--error att-admin__alert" id="add-error" role="status" aria-live="polite"></div>
-
-            <div class="att-field">
-              <label class="att-field__label" for="add-name">이름</label>
-              <input class="att-field__input" id="add-name" name="name" type="text" maxlength="20"
-                autocomplete="off" spellcheck="false" aria-describedby="add-name-caption add-error" required>
-              <p class="att-field__caption" id="add-name-caption">같은 이름이 있으면 이름 뒤에 A, B를 붙여 주세요.</p>
-            </div>
-
-            <div class="att-checkbox">
-              <input class="att-checkbox__input" type="checkbox" id="add-confirm" aria-describedby="add-error">
-              <label class="att-checkbox__label" for="add-confirm">참여 의사를 확인했어요</label>
-            </div>
-
-            <div class="att-admin__actions">
-              <button class="att-btn att-btn--primary" id="btn-add" type="submit">등록하기</button>
-            </div>
-          </form>
-        </section>
+        <div>
+          <button class="att-btn att-btn--primary" id="btn-add-open" type="button" aria-haspopup="dialog">학생 등록</button>
+        </div>
 
         <section class="att-card" aria-labelledby="list-title">
           <div class="att-admin__card-head att-admin__card-head--center">
@@ -214,6 +200,31 @@
             </thead>
             <tbody id="students-rows"></tbody>
           </table>
+        </section>
+
+        <!-- 초기 비밀번호 -->
+        <section class="att-card" aria-labelledby="pin-title">
+          <h3 class="att-card__title" id="pin-title">초기 비밀번호</h3>
+
+          <form class="att-admin__form" id="form-pin" novalidate>
+            <div class="att-alert att-alert--error att-admin__alert" id="pin-error" role="status" aria-live="polite"></div>
+
+            <div class="att-field">
+              <label class="att-field__label" for="set-pin">초기 비밀번호</label>
+              <div class="att-field__control">
+                <input class="att-field__input att-field__input--pin att-field__input--with-action" id="set-pin"
+                  type="password" maxlength="6" inputmode="numeric" autocomplete="off" spellcheck="false"
+                  aria-describedby="set-pin-caption pin-error" required>
+                <button class="att-text-btn att-field__action" type="button" data-secret-toggle
+                  aria-controls="set-pin" aria-pressed="false">보기</button>
+              </div>
+              <p class="att-field__caption" id="set-pin-caption">바꾸면 그다음 등록·초기화부터 적용돼요.</p>
+            </div>
+
+            <div class="att-admin__actions">
+              <button class="att-btn att-btn--primary" id="btn-pin" type="submit">저장하기</button>
+            </div>
+          </form>
         </section>
 
         <!-- 학년 올리기 (feature_groups). 켜졌을 때만 JS 가 꺼내 카드는 이 template 앞에, 확인창은 body 에 넣음 -->
@@ -296,31 +307,6 @@
 
             <div class="att-admin__actions">
               <button class="att-btn att-btn--primary" id="btn-time" type="submit">저장하기</button>
-            </div>
-          </form>
-        </section>
-
-        <!-- 초기 비밀번호 -->
-        <section class="att-card" aria-labelledby="pin-title">
-          <h3 class="att-card__title" id="pin-title">초기 비밀번호</h3>
-
-          <form class="att-admin__form" id="form-pin" novalidate>
-            <div class="att-alert att-alert--error att-admin__alert" id="pin-error" role="status" aria-live="polite"></div>
-
-            <div class="att-field">
-              <label class="att-field__label" for="set-pin">초기 비밀번호</label>
-              <div class="att-field__control">
-                <input class="att-field__input att-field__input--pin att-field__input--with-action" id="set-pin"
-                  type="password" maxlength="6" inputmode="numeric" autocomplete="off" spellcheck="false"
-                  aria-describedby="set-pin-caption pin-error" required>
-                <button class="att-text-btn att-field__action" type="button" data-secret-toggle
-                  aria-controls="set-pin" aria-pressed="false">보기</button>
-              </div>
-              <p class="att-field__caption" id="set-pin-caption">바꾸면 그다음 등록·초기화부터 적용돼요.</p>
-            </div>
-
-            <div class="att-admin__actions">
-              <button class="att-btn att-btn--primary" id="btn-pin" type="submit">저장하기</button>
             </div>
           </form>
         </section>
@@ -439,10 +425,10 @@
   </form>
 </dialog>
 
-<!-- 종료 시각 바꾸기 (오늘만) -->
+<!-- 종료 시각 변경 (오늘만) -->
 <dialog class="att-dialog" id="dialog-extend" aria-labelledby="extend-title" aria-describedby="extend-desc">
   <form id="form-extend" novalidate>
-    <h2 class="att-dialog__title" id="extend-title">오늘 종료 시각 바꾸기</h2>
+    <h2 class="att-dialog__title" id="extend-title">오늘 종료 시각 변경</h2>
     <p class="att-dialog__desc" id="extend-desc"></p>
     <div class="att-dialog__body">
       <div class="att-alert att-alert--error att-admin__alert" id="extend-error" role="status" aria-live="polite"></div>
@@ -453,7 +439,32 @@
     </div>
     <div class="att-dialog__actions">
       <button class="att-btn att-btn--secondary" type="button" data-dialog-cancel>취소</button>
-      <button class="att-btn att-btn--primary" id="btn-extend" type="submit">바꾸기</button>
+      <button class="att-btn att-btn--primary" id="btn-extend" type="submit">변경하기</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 학생 등록: 이어서 등록할 수 있게 등록한 뒤에도 열어 둠 -->
+<dialog class="att-dialog" id="dialog-add" aria-labelledby="add-title">
+  <form id="form-add" novalidate>
+    <h2 class="att-dialog__title" id="add-title">학생 등록</h2>
+    <div class="att-dialog__body">
+      <div class="att-alert att-alert--info att-admin__alert" id="add-msg" role="status" aria-live="polite"></div>
+      <div class="att-alert att-alert--error att-admin__alert" id="add-error" role="status" aria-live="polite"></div>
+      <div class="att-field">
+        <label class="att-field__label" for="add-name">이름</label>
+        <input class="att-field__input" id="add-name" name="name" type="text" maxlength="20"
+          autocomplete="off" spellcheck="false" aria-describedby="add-name-caption add-error" required autofocus>
+        <p class="att-field__caption" id="add-name-caption">같은 이름이 있으면 이름 뒤에 A, B를 붙여 주세요.</p>
+      </div>
+      <div class="att-checkbox att-admin__dialog-switch">
+        <input class="att-checkbox__input" type="checkbox" id="add-confirm" aria-describedby="add-error">
+        <label class="att-checkbox__label" for="add-confirm">참여 의사를 확인했어요</label>
+      </div>
+    </div>
+    <div class="att-dialog__actions">
+      <button class="att-btn att-btn--secondary" type="button" data-dialog-cancel>닫기</button>
+      <button class="att-btn att-btn--primary" id="btn-add" type="submit">등록하기</button>
     </div>
   </form>
 </dialog>
