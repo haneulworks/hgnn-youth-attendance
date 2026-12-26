@@ -1702,6 +1702,7 @@
       empty: q('stats-empty'),
       summary: q('stats-summary'),
       sessions: q('stats-sessions'),
+      weeks: q('stats-weeks'),
       avg: q('stats-avg'),
       rate: q('stats-rate'),
       rateUnit: q('stats-rate-unit'),
@@ -1929,6 +1930,10 @@
     if (has) {
       const sum = sessions.reduce((n, x) => n + (Number(x.present) || 0), 0);
       stats.sessions.textContent = String(sessions.length);
+      // 고른 기간의 총 주 수 (예배 요일을 모르면 숨김)
+      const weeks = totalWeeks();
+      stats.weeks.textContent = weeks ? `총 ${weeks}주` : '';
+      stats.weeks.hidden = !weeks;
       stats.avg.textContent = oneDecimal(sum / sessions.length);
       const rate = d.average_rate;
       const hasRate = rate !== null && rate !== undefined && rate !== '';
@@ -2177,7 +2182,7 @@
   }
 
   // 개근 창 설명: "올해 총 52주 · 지금까지 예배 4회" (사용자 결정 2026-12-26 A안)
-  // 총 주 수는 여기 한 번만. 학생 줄은 드린 예배 기준이라 52주와 비교하지 않음
+  // 학생 줄은 드린 예배 기준이라 52주와 비교하지 않음
   function perfectSummary() {
     const label = { year: '올해', half: Number(seoulToday().slice(5, 7)) <= 6 ? '상반기' : '하반기', month: '이번 달' }[statsPeriod]
       || stats.range.textContent;
