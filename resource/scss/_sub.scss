@@ -188,8 +188,75 @@ $worship-sky: #0b1638; // 배경 그림 맨 위 하늘색과 이어지는 색
 $worship-glass: rgba($worship-sky, 0.5); // QR 카드 유리 바탕
 $worship-glass-shadow: inset 0 0.1rem 0 rgba($text-inverse, 0.16), 0 sp(6) sp(16) rgba($worship-sky, 0.6); // 위쪽 은은한 빛 + 부드러운 그림자
 
+// 해 뜨는 빛줄기: 십자가 뒤 해 자리에서 위로 퍼짐. 흰 빛을 overlay로 겹쳐 검은 십자가와 언덕은 그대로 어두움
+// 줄기마다: 기울기, 반쪽 굵기, 흔들리는 폭, 흔들림 시간, 밝기 시간, 시작 시점. 시간이 서로 어긋나 불규칙하게 보임
+$worship-ray: rgba($text-inverse, 0.9);
+$worship-ray-none: rgba($text-inverse, 0);
+$worship-rays: (
+  (-79deg, 5deg, 5deg, 26s, 12s, -6s),
+  (-62deg, 7deg, 7deg, 34s, 16s, -16s),
+  (-47deg, 4deg, 8deg, 22s, 10s, -2s),
+  (-33deg, 7deg, 6deg, 38s, 13.5s, -10s),
+  (-17deg, 5deg, 8deg, 28s, 18s, -18s),
+  (-3deg, 6deg, 6deg, 32s, 13s, -4s),
+  (13deg, 4deg, 9deg, 24s, 15.5s, -12s),
+  (28deg, 8deg, 6deg, 36s, 11s, -8s),
+  (45deg, 5deg, 8deg, 27s, 18.5s, -20s),
+  (60deg, 7deg, 7deg, 31s, 14.5s, -14s),
+  (77deg, 5deg, 5deg, 25s, 12s, -11s)
+);
+
 .att-tablet__worship-only {
   display: none;
+}
+
+// 처음 한 번 해가 뜨듯 서서히 밝아짐 (전체)
+@keyframes att-worship-rise {
+  from {
+    opacity: 0;
+  }
+}
+
+// 줄기 하나의 밝기: 고르지 않게 밝아졌다 어두워짐
+@keyframes att-worship-breathe {
+  0% {
+    opacity: 0.05;
+  }
+
+  30% {
+    opacity: 0.9;
+  }
+
+  52% {
+    opacity: 0.35;
+  }
+
+  76% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0.1;
+  }
+}
+
+// 줄기 하나의 움직임: 갔다가 조금 되돌아오며 흔들림
+@keyframes att-worship-sway {
+  0% {
+    transform: rotate(calc(var(--ray-angle) - var(--ray-sway)));
+  }
+
+  38% {
+    transform: rotate(calc(var(--ray-angle) + var(--ray-sway) * 0.5));
+  }
+
+  60% {
+    transform: rotate(calc(var(--ray-angle) - var(--ray-sway) * 0.2));
+  }
+
+  100% {
+    transform: rotate(calc(var(--ray-angle) + var(--ray-sway)));
+  }
 }
 
 .is-worship {
@@ -202,10 +269,18 @@ $worship-glass-shadow: inset 0 0.1rem 0 rgba($text-inverse, 0.16), 0 sp(6) sp(16
   }
 
   .att-tablet {
+    // 배경 그림 너비와 그림 속 해 자리(왼쪽에서 46.2%, 밑에서 너비의 16.5%). 빛줄기 위치에 씀
+    --worship-bg: max(100vw, 100vh);
+    --worship-sun-x: calc(50% - var(--worship-bg) * 0.038);
+    --worship-sun-y: calc(100% - var(--worship-bg) * 0.165);
+
+    position: relative;
+    isolation: isolate; // 빛줄기가 배경 그림하고만 겹치게
     justify-content: flex-start;
     gap: sp(6);
+    overflow: hidden;
     background: $worship-sky url('../img/worship-bg.webp') no-repeat center bottom;
-    background-size: max(100vw, 100vh) auto;
+    background-size: var(--worship-bg) auto;
     color: $text-inverse;
 
     @include from($bp-pc) {
@@ -216,7 +291,9 @@ $worship-glass-shadow: inset 0 0.1rem 0 rgba($text-inverse, 0.16), 0 sp(6) sp(16
       align-items: center;
       column-gap: 4vw;
       padding: 6vh 5vw;
-      background-size: cover;
+      // 그림(16:9)이 화면을 꽉 채우는 너비 (cover와 같음)
+      --worship-bg: max(100vw, 177.8vh);
+
       text-align: left;
 
       // 문구를 십자가 바로 위 가운데로: 배경을 옮겨 십자가를 왼쪽 칸 가운데에 맞춤 (사용자 결정 2026-12-26)
@@ -226,11 +303,69 @@ $worship-glass-shadow: inset 0 0.1rem 0 rgba($text-inverse, 0.16), 0 sp(6) sp(16
         --worship-card: calc(min(54vh, 30vw) + #{sp(8) * 2});
         --worship-axis: calc(48vw - var(--worship-card) / 2);
         --worship-bg: max(228vh, calc((100vw - var(--worship-axis)) / 0.538));
+        --worship-sun-x: var(--worship-axis);
+        --worship-sun-y: calc(92.5vh - var(--worship-bg) * 0.072);
 
         padding-top: 8vh;
         background-position: calc(var(--worship-axis) - var(--worship-bg) * 0.462) calc(92.5vh - var(--worship-bg) * 0.47);
-        background-size: var(--worship-bg) auto;
         text-align: center;
+      }
+    }
+  }
+
+  // 십자가 뒤 빛줄기 묶음: 해 자리가 가운데. 가운데(기둥 위)와 바깥은 흐려짐
+  .att-tablet__rays {
+    position: absolute;
+    z-index: -1;
+    top: calc(var(--worship-sun-y) - var(--worship-bg) * 0.28);
+    left: calc(var(--worship-sun-x) - var(--worship-bg) * 0.28);
+    width: calc(var(--worship-bg) * 0.56);
+    height: calc(var(--worship-bg) * 0.56);
+    mix-blend-mode: overlay;
+    opacity: 0.36;
+    pointer-events: none;
+    -webkit-mask-image: radial-gradient(closest-side, transparent 6%, #000 34%, transparent);
+    mask-image: radial-gradient(closest-side, transparent 6%, #000 34%, transparent);
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: att-worship-rise 6s ease-out both;
+    }
+
+    i {
+      position: absolute;
+      bottom: 50%;
+      left: 35%;
+      width: 30%;
+      height: 50%;
+      background: conic-gradient(
+        from calc(var(--ray-width) * -1) at 50% 100%,
+        $worship-ray-none,
+        $worship-ray var(--ray-width),
+        $worship-ray-none calc(var(--ray-width) * 2)
+      );
+      opacity: 0.6;
+      transform: rotate(var(--ray-angle));
+      transform-origin: 50% 100%;
+
+      @media (prefers-reduced-motion: no-preference) {
+        animation:
+          att-worship-sway var(--ray-sway-time) ease-in-out var(--ray-delay) infinite alternate,
+          att-worship-breathe var(--ray-light-time) ease-in-out var(--ray-delay) infinite alternate;
+      }
+    }
+
+    $ray-no: 0;
+
+    @each $angle, $width, $sway, $sway-time, $light-time, $delay in $worship-rays {
+      $ray-no: $ray-no + 1;
+
+      i:nth-child(#{$ray-no}) {
+        --ray-angle: #{$angle};
+        --ray-width: #{$width};
+        --ray-sway: #{$sway};
+        --ray-sway-time: #{$sway-time};
+        --ray-light-time: #{$light-time};
+        --ray-delay: #{$delay};
       }
     }
   }

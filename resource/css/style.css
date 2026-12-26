@@ -1866,6 +1866,42 @@ tr > .att-table__actions {
   display: none;
 }
 
+@keyframes att-worship-rise {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes att-worship-breathe {
+  0% {
+    opacity: 0.05;
+  }
+  30% {
+    opacity: 0.9;
+  }
+  52% {
+    opacity: 0.35;
+  }
+  76% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.1;
+  }
+}
+@keyframes att-worship-sway {
+  0% {
+    transform: rotate(calc(var(--ray-angle) - var(--ray-sway)));
+  }
+  38% {
+    transform: rotate(calc(var(--ray-angle) + var(--ray-sway) * 0.5));
+  }
+  60% {
+    transform: rotate(calc(var(--ray-angle) - var(--ray-sway) * 0.2));
+  }
+  100% {
+    transform: rotate(calc(var(--ray-angle) + var(--ray-sway)));
+  }
+}
 .is-worship .att-tablet__basic-only {
   display: none;
 }
@@ -1873,10 +1909,16 @@ tr > .att-table__actions {
   display: block;
 }
 .is-worship .att-tablet {
+  --worship-bg: max(100vw, 100vh);
+  --worship-sun-x: calc(50% - var(--worship-bg) * 0.038);
+  --worship-sun-y: calc(100% - var(--worship-bg) * 0.165);
+  position: relative;
+  isolation: isolate;
   justify-content: flex-start;
   gap: 2.4rem;
+  overflow: hidden;
   background: #0b1638 url("../img/worship-bg.webp") no-repeat center bottom;
-  background-size: max(100vw, 100vh) auto;
+  background-size: var(--worship-bg) auto;
   color: #ffffff;
 }
 @media (min-width: 1024px) {
@@ -1888,7 +1930,7 @@ tr > .att-table__actions {
     align-items: center;
     column-gap: 4vw;
     padding: 6vh 5vw;
-    background-size: cover;
+    --worship-bg: max(100vw, 177.8vh);
     text-align: left;
   }
 }
@@ -1897,11 +1939,134 @@ tr > .att-table__actions {
     --worship-card: calc(min(54vh, 30vw) + 6.4rem);
     --worship-axis: calc(48vw - var(--worship-card) / 2);
     --worship-bg: max(228vh, calc((100vw - var(--worship-axis)) / 0.538));
+    --worship-sun-x: var(--worship-axis);
+    --worship-sun-y: calc(92.5vh - var(--worship-bg) * 0.072);
     padding-top: 8vh;
     background-position: calc(var(--worship-axis) - var(--worship-bg) * 0.462) calc(92.5vh - var(--worship-bg) * 0.47);
-    background-size: var(--worship-bg) auto;
     text-align: center;
   }
+}
+.is-worship .att-tablet__rays {
+  position: absolute;
+  z-index: -1;
+  top: calc(var(--worship-sun-y) - var(--worship-bg) * 0.28);
+  left: calc(var(--worship-sun-x) - var(--worship-bg) * 0.28);
+  width: calc(var(--worship-bg) * 0.56);
+  height: calc(var(--worship-bg) * 0.56);
+  mix-blend-mode: overlay;
+  opacity: 0.36;
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(closest-side, transparent 6%, #000 34%, transparent);
+  mask-image: radial-gradient(closest-side, transparent 6%, #000 34%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-worship .att-tablet__rays {
+    animation: att-worship-rise 6s ease-out both;
+  }
+}
+.is-worship .att-tablet__rays i {
+  position: absolute;
+  bottom: 50%;
+  left: 35%;
+  width: 30%;
+  height: 50%;
+  background: conic-gradient(from calc(var(--ray-width) * -1) at 50% 100%, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.9) var(--ray-width), rgba(255, 255, 255, 0) calc(var(--ray-width) * 2));
+  opacity: 0.6;
+  transform: rotate(var(--ray-angle));
+  transform-origin: 50% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-worship .att-tablet__rays i {
+    animation: att-worship-sway var(--ray-sway-time) ease-in-out var(--ray-delay) infinite alternate, att-worship-breathe var(--ray-light-time) ease-in-out var(--ray-delay) infinite alternate;
+  }
+}
+.is-worship .att-tablet__rays i:nth-child(1) {
+  --ray-angle: -79deg;
+  --ray-width: 5deg;
+  --ray-sway: 5deg;
+  --ray-sway-time: 26s;
+  --ray-light-time: 12s;
+  --ray-delay: -6s;
+}
+.is-worship .att-tablet__rays i:nth-child(2) {
+  --ray-angle: -62deg;
+  --ray-width: 7deg;
+  --ray-sway: 7deg;
+  --ray-sway-time: 34s;
+  --ray-light-time: 16s;
+  --ray-delay: -16s;
+}
+.is-worship .att-tablet__rays i:nth-child(3) {
+  --ray-angle: -47deg;
+  --ray-width: 4deg;
+  --ray-sway: 8deg;
+  --ray-sway-time: 22s;
+  --ray-light-time: 10s;
+  --ray-delay: -2s;
+}
+.is-worship .att-tablet__rays i:nth-child(4) {
+  --ray-angle: -33deg;
+  --ray-width: 7deg;
+  --ray-sway: 6deg;
+  --ray-sway-time: 38s;
+  --ray-light-time: 13.5s;
+  --ray-delay: -10s;
+}
+.is-worship .att-tablet__rays i:nth-child(5) {
+  --ray-angle: -17deg;
+  --ray-width: 5deg;
+  --ray-sway: 8deg;
+  --ray-sway-time: 28s;
+  --ray-light-time: 18s;
+  --ray-delay: -18s;
+}
+.is-worship .att-tablet__rays i:nth-child(6) {
+  --ray-angle: -3deg;
+  --ray-width: 6deg;
+  --ray-sway: 6deg;
+  --ray-sway-time: 32s;
+  --ray-light-time: 13s;
+  --ray-delay: -4s;
+}
+.is-worship .att-tablet__rays i:nth-child(7) {
+  --ray-angle: 13deg;
+  --ray-width: 4deg;
+  --ray-sway: 9deg;
+  --ray-sway-time: 24s;
+  --ray-light-time: 15.5s;
+  --ray-delay: -12s;
+}
+.is-worship .att-tablet__rays i:nth-child(8) {
+  --ray-angle: 28deg;
+  --ray-width: 8deg;
+  --ray-sway: 6deg;
+  --ray-sway-time: 36s;
+  --ray-light-time: 11s;
+  --ray-delay: -8s;
+}
+.is-worship .att-tablet__rays i:nth-child(9) {
+  --ray-angle: 45deg;
+  --ray-width: 5deg;
+  --ray-sway: 8deg;
+  --ray-sway-time: 27s;
+  --ray-light-time: 18.5s;
+  --ray-delay: -20s;
+}
+.is-worship .att-tablet__rays i:nth-child(10) {
+  --ray-angle: 60deg;
+  --ray-width: 7deg;
+  --ray-sway: 7deg;
+  --ray-sway-time: 31s;
+  --ray-light-time: 14.5s;
+  --ray-delay: -14s;
+}
+.is-worship .att-tablet__rays i:nth-child(11) {
+  --ray-angle: 77deg;
+  --ray-width: 5deg;
+  --ray-sway: 5deg;
+  --ray-sway-time: 25s;
+  --ray-light-time: 12s;
+  --ray-delay: -11s;
 }
 @media (min-width: 1024px) {
   .is-worship .att-tablet .att-tablet__head {
