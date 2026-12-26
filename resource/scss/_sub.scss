@@ -181,10 +181,12 @@
 // 예배 준비 화면 (qr.html?view=worship → html.is-worship)
 // 예배 시작 전 스크린에 띄움: 새벽 언덕 십자가 배경 + 예배 문구 + QR 카드
 // - bp-lg 미만: 위 문구 / 가운데 QR 카드 / 아래 배경 속 십자가
-// - bp-lg 이상: 왼쪽 위 문구, 그 아래 배경 속 십자가 / 오른쪽 QR 카드
+// - bp-lg 이상: 왼쪽 가운데 문구와 그 바로 아래 배경 속 십자가 / 오른쪽 QR 카드
 // - 글자는 뒷자리에서도 읽히게 화면 폭에 따라 커짐
 // ---------------------------------------------------------
 $worship-sky: #0b1638; // 배경 그림 맨 위 하늘색과 이어지는 색
+$worship-glass: rgba($worship-sky, 0.5); // QR 카드 유리 바탕
+$worship-glass-shadow: inset 0 0.1rem 0 rgba($text-inverse, 0.16), 0 sp(6) sp(16) rgba($worship-sky, 0.6); // 위쪽 은은한 빛 + 부드러운 그림자
 
 .att-tablet__worship-only {
   display: none;
@@ -216,6 +218,20 @@ $worship-sky: #0b1638; // 배경 그림 맨 위 하늘색과 이어지는 색
       padding: 6vh 5vw;
       background-size: cover;
       text-align: left;
+
+      // 문구를 십자가 바로 위 가운데로: 배경을 옮겨 십자가를 왼쪽 칸 가운데에 맞춤 (사용자 결정 2026-12-26)
+      // 그림(16:9) 속 십자가 자리: 왼쪽에서 46.2%, 밑동은 너비의 47%. 밑동을 화면 높이 92.5%에 둠
+      // 2.05:1 보다 넓은 화면은 그림을 옮길 여유가 없어 위 배치(왼쪽 문구) 그대로
+      @media (max-aspect-ratio: 41 / 20) {
+        --worship-card: calc(min(54vh, 30vw) + #{sp(8) * 2});
+        --worship-axis: calc(48vw - var(--worship-card) / 2);
+        --worship-bg: max(228vh, calc((100vw - var(--worship-axis)) / 0.538));
+
+        padding-top: 8vh;
+        background-position: calc(var(--worship-axis) - var(--worship-bg) * 0.462) calc(92.5vh - var(--worship-bg) * 0.47);
+        background-size: var(--worship-bg) auto;
+        text-align: center;
+      }
     }
   }
 
@@ -224,22 +240,26 @@ $worship-sky: #0b1638; // 배경 그림 맨 위 하늘색과 이어지는 색
       grid-area: head;
       align-self: start;
       align-items: flex-start;
+
+      @media (max-aspect-ratio: 41 / 20) {
+        align-items: center;
+      }
     }
   }
 
   .att-tablet__brand {
     color: $text-inverse;
-    font-size: clamp(#{fs(subtitle)}, 2.4vw, #{fs(tablet-display)});
+    font-size: clamp(#{fs(subtitle)}, min(2.4vw, 4.3vh), #{fs(tablet-display)});
   }
 
   .att-tablet__title {
-    font-size: clamp(#{fs(tablet-display)}, 6vw, #{fs(tablet-display-lg) * 2});
+    font-size: clamp(#{fs(tablet-display)}, min(6vw, 10.7vh), #{fs(tablet-display-lg) * 2});
     line-height: 1.2;
   }
 
   .att-tablet__pray {
     margin-top: sp(3);
-    font-size: clamp(#{fs(subtitle)}, 2.2vw, #{fs(tablet-display)});
+    font-size: clamp(#{fs(subtitle)}, min(2.2vw, 3.9vh), #{fs(tablet-display)});
     font-weight: 500;
     line-height: 1.4;
   }
@@ -249,15 +269,19 @@ $worship-sky: #0b1638; // 배경 그림 맨 위 하늘색과 이어지는 색
     display: none;
   }
 
-  // QR 카드: QR 과 안내를 흰 카드 하나에
+  // QR 카드: 배경이 비치는 유리 느낌, 테두리 대신 위쪽 빛과 그림자 (사용자 결정 2026-12-26). 글자는 흰색, QR 자리만 흰 바탕
+  // 흐림을 지원하지 않는 브라우저에서도 남색 바탕이 깔려 글자가 읽힘
   .att-tablet__main {
     gap: sp(5);
     width: auto;
     max-width: 100%;
     padding: sp(6);
     border-radius: $radius-lg;
-    background: $bg-surface;
-    color: $text-primary;
+    background: $worship-glass;
+    box-shadow: $worship-glass-shadow;
+    -webkit-backdrop-filter: blur(sp(4)); // iPadOS 17 이하
+    backdrop-filter: blur(sp(4));
+    color: $text-inverse;
     text-align: center;
 
     @include from($bp-pc) {
@@ -284,6 +308,7 @@ $worship-sky: #0b1638; // 배경 그림 맨 위 하늘색과 이어지는 색
     height: min(56vmin, 32vh);
     padding: 0;
     border: 0;
+    overflow: hidden; // 흰 바탕 모서리를 둥글게
 
     @include from($bp-pc) {
       width: min(54vh, 30vw);
@@ -296,6 +321,23 @@ $worship-sky: #0b1638; // 배경 그림 맨 위 하늘색과 이어지는 색
     align-items: center;
   }
 
+  // 첫 출석 비밀번호 안내 (QR 아래)
+  .att-tablet__first {
+    font-size: clamp(#{fs(body)}, 1.6vw, #{fs(tablet-body)});
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .att-tablet:not(.is-qr) .att-tablet__first {
+    display: none;
+  }
+
+  // QR이 보일 때는 제목, QR, 첫 출석 비밀번호 안내만 (사용자 결정 2026-12-26). 화면 읽기용으로만 남김
+  // QR이 없을 때(시간 전, 끝남, 연결 끊김)는 이유를 보여 줌
+  .att-tablet.is-qr .att-tablet__info {
+    @include sr-only;
+  }
+
   .att-tablet__state {
     font-size: clamp(#{fs(subtitle)}, 2vw, #{fs(tablet-display)});
     line-height: 1.35;
@@ -303,6 +345,7 @@ $worship-sky: #0b1638; // 배경 그림 맨 위 하늘색과 이어지는 색
 
   .att-tablet__desc {
     margin-top: sp(2);
+    color: $text-inverse;
     font-size: clamp(#{fs(body)}, 1.4vw, #{fs(tablet-body)});
   }
 
@@ -315,6 +358,7 @@ $worship-sky: #0b1638; // 배경 그림 맨 위 하늘색과 이어지는 색
 
   .att-tablet__time-label,
   .att-tablet__time-value {
+    color: $text-inverse;
     font-size: clamp(#{fs(body)}, 1.4vw, #{fs(tablet-body)});
   }
 }
