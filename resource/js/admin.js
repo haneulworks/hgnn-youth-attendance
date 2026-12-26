@@ -1681,6 +1681,8 @@
       dialog: q('dialog-detail'),
       perfectDialog: q('dialog-perfect'),
       dayDialog: q('dialog-day'),
+      printDialog: q('dialog-print'),
+      printBtn: q('btn-stats-print'),
       dayTitle: q('day-title'),
       dayDesc: q('day-desc'),
       dayError: q('day-error'),
@@ -1786,6 +1788,8 @@
       s.dayRows.replaceChildren();
     });
 
+    buildPrint(s);
+
     wireDialog(s.dialog);
     s.dialog.addEventListener('close', () => {
       detailSeq += 1;
@@ -1809,12 +1813,14 @@
       document.body.insertBefore(stats.perfectDialog, $('tpl-stats'));
       document.body.insertBefore(stats.dayDialog, $('tpl-stats'));
       document.body.insertBefore(stats.dialog, $('tpl-stats'));
+      document.body.insertBefore(stats.printDialog, $('tpl-stats'));
       stats.panel.hidden = currentTab() !== 'stats';
       placeStatsGrade();
     } else if (!on && inDoc) {
       if (stats.dialog.open) stats.dialog.close();
       if (stats.perfectDialog.open) stats.perfectDialog.close();
       if (stats.dayDialog.open) stats.dayDialog.close();
+      if (stats.printDialog.open) stats.printDialog.close();
       statsSeq += 1;
       statsData = null;
       stats.tab.remove();
@@ -1822,6 +1828,7 @@
       stats.dialog.remove();
       stats.perfectDialog.remove();
       stats.dayDialog.remove();
+      stats.printDialog.remove();
       stats.perfectMore.remove();
       stats.daysMore.remove();
       [stats.days, stats.months, stats.absentRows, stats.rows].forEach((n) => n.replaceChildren());
@@ -2272,6 +2279,558 @@
       tr.append(th, tdState, el('td', 'att-table__meta', meta.join(' · ')));
       stats.detailRows.appendChild(tr);
     });
+  }
+
+  // ---------------------------------------------------------
+  // 통계 인쇄 (사용자 결정 2026-12-26)
+  //   출석부(A4 가로, 달 아래 주별 O·/), 개근 명단·출석 요약·보고서(A4 세로, 보고서는 요약+학년별 출석률+개근)
+  // - 형식·기간·학년을 고르면 바로 미리보기. 인쇄할 때 같은 종이를 body 바로 아래에 복사해 그것만 인쇄
+  // - 마감한 예배만 셈. 날짜 목록은 att_admin_stats, 학생별 날짜 기록은 att_admin_student_detail (SQL 변경 없음)
+  // - 받은 기록은 창이 열려 있는 동안만 들고 있음
+  // ---------------------------------------------------------
+  const BOOK_ROWS = 25;      // 출석부 한 장 학생 수
+  const PERFECT_ROWS = 44;   // 개근 명단 한 장 학생 수
+  const PERFECT_COLS = 15;   // 개근 학생이 이보다 많으면 두 줄로 나란히
+  const PRINT_TITLES = { book: '출석부', perfect: '개근 명단', report: '출석 보고서' };
+  const BOOK_DENSE = 27;     // 주가 이보다 많으면 촘촘한 표 (연도)
+  const REPORT_DAYS = 14;    // 예배가 이보다 많으면 보고서 표를 월별 평균으로
+  const REPORT_ROWS = 20;    // 보고서 표를 이 줄 수마다 나눔 (장이 넘어갈 때)
+  const PRINT_CALLS = 6;     // 학생별 기록을 한 번에 부르는 수
+  const PRINT_YEAR_MIN = 2026; // 온라인출석을 시작한 해
+  let print = null;          // 인쇄 창 요소와 고른 값
+  let printSeq = 0;
+
+  function buildPrint(s) {
+    const d = s.printDialog;
+    const q = (id) => d.querySelector(`#${id}`);
+    const p = {
+      dialog: d,
+      picks: q('print-picks'),
+      custom: q('print-custom'),
+      from: q('print-from'),
+      to: q('print-to'),
+      msg: q('print-msg'),
+      pages: q('print-pages'),
+      view: q('print-view'),
+      pager: q('print-pager'),
+      count: q('print-count'),
+      prev: q('btn-print-prev'),
+      next: q('btn-print-next'),
+      go: q('btn-print-go'),
+      formats: [...d.querySelectorAll('[data-print-format]')],
+      periods: [...d.querySelectorAll('[data-print-period]')],
+      year: customSelect({ label: '연도', hideLabel: true, onChange: () => drawPrint() }),
+      part: customSelect({ label: '기간 고르기', hideLabel: true, onChange: () => drawPrint() }),
+      grade: customSelect({ label: '학년', onChange: () => drawPrint() }),
+      format: 'book',
+      period: 'year',
+      stats: new Map(),    // '시작|끝|학년' → att_admin_stats 응답
+      records: new Map(),  // 학생 id → Map(날짜 → 상태)
+      title: '',
+    };
+    p.picks.append(p.year.field, p.part.field);
+    q('print-options').appendChild(p.grade.field);
+    p.formats.forEach((btn) => btn.addEventListener('click', () => {
+      p.format = btn.dataset.printFormat;
+      drawPrint();
+    }));
+    p.periods.forEach((btn) => btn.addEventListener('click', () => {
+      if (p.period === btn.dataset.printPeriod) return;
+      setPrintPeriod(btn.dataset.printPeriod);
+      drawPrint();
+    }));
+    [p.from, p.to].forEach((i) => i.addEventListener('change', () => drawPrint()));
+    p.go.addEventListener('click', () => printPages());
+    p.prev.addEventListener('click', () => turnPrintPage(-1));
+    p.next.addEventListener('click', () => turnPrintPage(1));
+    p.view.addEventListener('scroll', () => syncPrintPager(), { passive: true });
+    s.printBtn.addEventListener('click', () => openPrint(s.printBtn));
+    wireDialog(d);
+    d.addEventListener('close', () => {
+      printSeq += 1;
+      p.stats.clear();
+      p.records.clear();
+      p.pages.replaceChildren();
+      removePrintCopy();
+    });
+    print = p;
+  }
+
+  // 통계 화면에서 보던 기간과 학년을 미리 골라 둠
+  function openPrint(btn) {
+    const p = print;
+    const thisYear = Number(seoulToday().slice(0, 4));
+    const years = [];
+    for (let y = thisYear; y >= Math.min(PRINT_YEAR_MIN, thisYear); y -= 1) years.push({ value: String(y), label: `${y}년` });
+    p.year.setOptions(years, String(thisYear));
+    [p.from.value, p.to.value] = statsRange || periodRange('month');
+    p.grade.field.hidden = !leadOn();
+    p.grade.setOptions(filterItems(), leadOn() ? statsGrade : 'all');
+    setPrintPeriod(statsPeriod);
+    openDialog(p.dialog, btn);
+    drawPrint();
+  }
+
+  function setPrintPeriod(kind) {
+    const p = print;
+    p.period = kind;
+    const m = Number(seoulToday().slice(5, 7));
+    const make = (n, fn) => Array.from({ length: n }, (_, i) => ({ value: String(i), label: fn(i) }));
+    const parts = {
+      month: make(12, (i) => `${i + 1}월`),
+      quarter: make(4, (i) => `${i + 1}분기`),
+      half: make(2, (i) => (i ? '하반기' : '상반기')),
+    }[kind];
+    if (parts) p.part.setOptions(parts, String(Math.floor((m - 1) / (12 / parts.length))));
+    p.part.field.hidden = !parts;
+    p.picks.hidden = kind === 'custom';
+    p.custom.hidden = kind !== 'custom';
+  }
+
+  // 고른 기간: { from, to, label }. 날짜가 비었거나 거꾸로면 { error }
+  function printRange() {
+    const p = print;
+    if (p.period === 'custom') {
+      const from = p.from.value;
+      const to = p.to.value;
+      if (!from || !to) return { error: '시작 날짜와 끝 날짜를 모두 입력해 주세요.' };
+      if (from > to) return { error: '시작 날짜는 끝 날짜와 같거나 빨라야 해요.' };
+      return { from, to, label: `${fullDate(from)} ~ ${fullDate(to)}` };
+    }
+    const y = Number(p.year.value);
+    const size = { month: 1, quarter: 3, half: 6, year: 12 }[p.period];
+    const n = p.period === 'year' ? 0 : Number(p.part.value);
+    const iso = (month, day) => new Date(Date.UTC(y, month, day)).toISOString().slice(0, 10);
+    const name = { month: ` ${n + 1}월`, quarter: ` ${n + 1}분기`, half: n ? ' 하반기' : ' 상반기', year: '' }[p.period];
+    return { from: iso(n * size, 1), to: iso((n + 1) * size, 0), label: `${y}년${name}` };
+  }
+
+  function printNotice(text, isError) {
+    print.msg.textContent = text;
+    print.msg.classList.toggle('is-error', !!isError);
+    print.msg.hidden = !text;
+  }
+
+  async function drawPrint() {
+    const p = print;
+    const mine = ++printSeq;
+    const stale = () => mine !== printSeq || !p.dialog.open;
+    p.formats.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.printFormat === p.format)));
+    p.periods.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.printPeriod === p.period)));
+    p.go.disabled = true;
+    p.pager.hidden = true;
+    const range = printRange();
+    const fail = (text, isError) => {
+      p.pages.replaceChildren();
+      printNotice(text, isError);
+    };
+    if (range.error) { fail(range.error, true); return; }
+    printNotice('불러오고 있어요.');
+
+    const grade = p.grade.value || 'all';
+    const group = leadOn() && grade !== 'all' ? grade : null;
+    const key = `${range.from}|${range.to}|${group || ''}`;
+    if (!p.stats.has(key)) {
+      const res = await call('att_admin_stats', { p_from: range.from, p_to: range.to, p_group: group });
+      if (stale()) return;
+      if (!res.ok || !res.data) {
+        if (!res.auth) fail(res.message || '불러오지 못했어요. 다시 시도해 주세요.', true);
+        return;
+      }
+      p.stats.set(key, res.data);
+    }
+    const data = p.stats.get(key);
+    const sessions = Array.isArray(data.sessions) ? data.sessions : [];
+    const byName = (a, b) => String(a.name).localeCompare(String(b.name), 'ko');
+    // 쉬는 중인 학생은 이 기간에 기록이 있을 때만
+    const students = (Array.isArray(data.students) ? data.students : [])
+      .filter((s) => (!group || s.group_id === group)
+        && (s.is_active !== false || Number(s.present) + Number(s.absent) > 0))
+      .sort((a, b) => (leadOn() ? gradeRank(a) - gradeRank(b) : 0) || byName(a, b));
+    if (!students.length) { fail(group ? '고른 학년의 학생이 없어요.' : '등록된 학생이 없어요.'); return; }
+
+    const info = { label: range.label, grade: leadOn() ? (group ? gradeLabel(group) : '전체 학년') : '' };
+    if (p.format === 'book') {
+      const error = await loadPrintRecords(students, stale);
+      if (stale()) return;
+      if (error) { fail(error, true); return; }
+      p.pages.replaceChildren(...bookPages(students, sessions, range, info));
+    } else {
+      if (!sessions.length) { fail('이 기간에 마감된 예배가 없어요.'); return; }
+      if (p.format === 'perfect') p.pages.replaceChildren(...perfectPages(students, sessions, info));
+      else drawReport(students, sessions, data, info);
+    }
+    const sheets = [...p.pages.children];
+    sheets.forEach((sheet, i) => { sheet.querySelector('.att-print__page').textContent = `${i + 1} / ${sheets.length}`; });
+    p.title = `${range.label} ${PRINT_TITLES[p.format]}`;
+    printNotice('');
+    p.go.disabled = false;
+    p.pager.hidden = false;
+    p.view.scrollTop = 0;
+    syncPrintPager();
+  }
+
+  // 미리보기에서 지금 보는 장 (0부터). 맨 위는 첫 장, 맨 아래는 마지막 장
+  function printPageIndex() {
+    const { view, pages } = print;
+    const sheets = [...pages.children];
+    if (view.scrollTop <= 1) return 0;
+    if (view.scrollTop + view.clientHeight >= view.scrollHeight - 1) return sheets.length - 1;
+    const line = view.getBoundingClientRect().top + view.clientHeight / 3;
+    return Math.max(0, sheets.findIndex((x) => x.getBoundingClientRect().bottom > line));
+  }
+
+  // 끝에 닿은 버튼은 aria-disabled (disabled 로 하면 키보드 포커스가 사라짐)
+  function syncPrintPager() {
+    const p = print;
+    const total = p.pages.children.length;
+    if (!total) return;
+    const now = printPageIndex();
+    p.prev.hidden = total < 2;
+    p.next.hidden = total < 2;
+    p.count.textContent = total < 2 ? '총 1장' : `${now + 1} / ${total}장`;
+    p.prev.setAttribute('aria-disabled', String(now === 0));
+    p.next.setAttribute('aria-disabled', String(now === total - 1));
+  }
+
+  function turnPrintPage(step) {
+    const sheet = print.pages.children[printPageIndex() + step];
+    if (!sheet) return;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const { view } = print;
+    const gap = parseFloat(getComputedStyle(view).paddingTop) || 0;
+    const top = view.scrollTop + sheet.getBoundingClientRect().top - view.getBoundingClientRect().top - gap;
+    view.scrollTo({ top, behavior: calm ? 'auto' : 'smooth' });
+  }
+
+  // 아직 받지 않은 학생의 날짜별 기록. 실패하면 문구를 돌려줌
+  async function loadPrintRecords(students, stale) {
+    const queue = students.filter((s) => !print.records.has(s.id));
+    let error = '';
+    const work = async () => {
+      while (queue.length && !error && !stale()) {
+        const s = queue.shift();
+        const res = await call('att_admin_student_detail', { p_id: s.id });
+        if (stale()) return;
+        if (!res.ok || !res.data) {
+          error = res.message || '불러오지 못했어요. 다시 시도해 주세요.';
+          return;
+        }
+        const list = Array.isArray(res.data.records) ? res.data.records : [];
+        print.records.set(s.id, new Map(list.map((r) => [r.date, r.status])));
+      }
+    };
+    await Promise.all(Array.from({ length: PRINT_CALLS }, work));
+    return error;
+  }
+
+  // 종이 한 장: 머리(교회 이름, 제목, 기간·학년), 본문, 꼬리(인쇄한 날, 쪽)
+  function printSheet(title, info, landscape) {
+    const sheet = el('article', `att-print__sheet${landscape ? ' att-print__sheet--land' : ''}`);
+    const head = el('header', 'att-print__head');
+    const left = el('div');
+    left.append(el('p', 'att-print__org', '향기나는교회 청소년부'), el('h3', 'att-print__title', title));
+    const right = el('div', 'att-print__info');
+    right.appendChild(el('p', '', info.label));
+    if (info.grade) right.appendChild(el('p', '', info.grade));
+    head.append(left, right);
+    const body = el('div', 'att-print__body');
+    const foot = el('footer', 'att-print__foot');
+    foot.append(el('span', '', `${fullDate(seoulToday())} 인쇄`), el('span', 'att-print__page'));
+    sheet.append(head, body, foot);
+    return { sheet, body };
+  }
+
+  function printTable(className, heads) {
+    const table = el('table', `att-print__table ${className}`.trim());
+    const tr = el('tr');
+    heads.forEach((h) => {
+      const th = el('th', '', h);
+      th.scope = 'col';
+      tr.appendChild(th);
+    });
+    const thead = el('thead');
+    thead.appendChild(tr);
+    const tbody = el('tbody');
+    table.append(thead, tbody);
+    return { table, tbody };
+  }
+
+  // 출석부 세로 칸: 기간 안의 예배 요일 전부 + 다른 요일에 드린 예배. no 는 그해 몇째 주인지 (다른 요일은 없음)
+  function bookDays(sessions, range) {
+    const held = new Set(sessions.map((x) => x.date));
+    const weekday = settings ? Number(settings.service_weekday) : 0;
+    const days = [];
+    const end = Date.parse(`${range.to}T00:00:00Z`);
+    for (let t = Date.parse(`${range.from}T00:00:00Z`); t <= end; t += 86400000) {
+      const d = new Date(t);
+      const date = d.toISOString().slice(0, 10);
+      const onDay = d.getUTCDay() === weekday;
+      if (onDay || held.has(date)) {
+        const dayOfYear = (t - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86400000;
+        days.push({
+          date,
+          year: date.slice(0, 4),
+          month: d.getUTCMonth() + 1,
+          day: d.getUTCDate(),
+          no: onDay ? Math.floor(dayOfYear / 7) + 1 : 0,
+          held: held.has(date),
+        });
+      }
+    }
+    return days;
+  }
+
+  // 여러 해에 걸치면 해마다, 학생이 많으면 BOOK_ROWS 명 안쪽으로 고르게 나눠 여러 장
+  function bookPages(students, sessions, range, info) {
+    const days = bookDays(sessions, range);
+    const years = [...new Set(days.map((d) => d.year))];
+    const count = Math.ceil(students.length / BOOK_ROWS);
+    const per = Math.ceil(students.length / count);
+    const pages = [];
+    (years.length ? years : ['']).forEach((year) => {
+      const cols = days.filter((d) => d.year === year);
+      const label = years.length > 1 ? `${info.label} (${year}년)` : info.label;
+      for (let i = 0; i < count; i += 1) {
+        const { sheet, body } = printSheet(PRINT_TITLES.book, { ...info, label }, true);
+        body.append(
+          bookTable(students.slice(i * per, (i + 1) * per), cols, i === count - 1 ? students : null),
+          el('p', 'att-print__note', 'O 출석   / 결석   빈칸은 기록 없음'),
+        );
+        pages.push(sheet);
+      }
+    });
+    return pages;
+  }
+
+  function bookTable(rows, cols, all) {
+    const dense = cols.length > BOOK_DENSE;
+    const lead = leadOn();
+    const status = (s, d) => (d.held ? (print.records.get(s.id) || new Map()).get(d.date) : '');
+    const newMonth = (d, i) => i > 0 && cols[i - 1].month !== d.month;
+    const table = el('table', `att-print__table att-print__book${dense ? ' att-print__book--dense' : ''}`);
+
+    const top = el('tr');
+    const sub = el('tr');
+    const tall = (className, text) => {
+      const th = el('th', className, text);
+      th.rowSpan = 2;
+      th.scope = 'col';
+      top.appendChild(th);
+    };
+    if (lead) tall('att-print__grade', '학년');
+    tall('att-print__name', '이름');
+    [...new Set(cols.map((d) => d.month))].forEach((m, i) => {
+      const n = cols.filter((d) => d.month === m).length;
+      const th = el('th', i ? 'is-month' : '', dense && n === 1 ? String(m) : `${m}월`);
+      th.colSpan = n;
+      th.scope = 'colgroup';
+      top.appendChild(th);
+    });
+    tall('att-print__total is-month', '출석');
+    cols.forEach((d, i) => {
+      const th = el('th', newMonth(d, i) ? 'is-month' : '', d.no ? `${d.no}${dense ? '' : '주'}` : '');
+      th.scope = 'col';
+      th.appendChild(el('small', '', `${d.day}${dense ? '' : '일'}`));
+      sub.appendChild(th);
+    });
+    const thead = el('thead');
+    thead.append(top, sub);
+
+    const tbody = el('tbody');
+    rows.forEach((s, r) => {
+      const tr = el('tr', lead && r > 0 && rows[r - 1].group_id !== s.group_id ? 'is-grade' : '');
+      if (lead) tr.appendChild(el('td', '', groupName(s.group_id)));
+      const name = el('th', 'att-print__name', s.name);
+      name.scope = 'row';
+      tr.appendChild(name);
+      let sum = 0;
+      cols.forEach((d, i) => {
+        const v = status(s, d);
+        if (v === 'present') sum += 1;
+        tr.appendChild(el('td', newMonth(d, i) ? 'is-month' : '', { present: 'O', absent: '/' }[v] || ''));
+      });
+      tr.appendChild(el('td', 'att-print__strong is-month', String(sum)));
+      tbody.appendChild(tr);
+    });
+    table.append(thead, tbody);
+
+    if (all) {
+      const tr = el('tr');
+      const th = el('th', '', '출석 인원');
+      th.scope = 'row';
+      th.colSpan = lead ? 2 : 1;
+      tr.appendChild(th);
+      cols.forEach((d, i) => {
+        const n = all.filter((s) => status(s, d) === 'present').length;
+        tr.appendChild(el('td', newMonth(d, i) ? 'is-month' : '', d.held ? String(n) : ''));
+      });
+      tr.appendChild(el('td', 'is-month'));
+      const tfoot = el('tfoot');
+      tfoot.appendChild(tr);
+      table.appendChild(tfoot);
+    }
+    return table;
+  }
+
+  // 인쇄용 막대. 배경색이 아니라 그림이라 "배경 그래픽"을 꺼도 인쇄됨
+  function printBar(percent) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'att-print__bar');
+    svg.setAttribute('viewBox', '0 0 100 4');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+    const rect = document.createElementNS(ns, 'rect');
+    rect.setAttribute('width', String(Math.max(0, Math.min(100, percent))));
+    rect.setAttribute('height', '4');
+    svg.appendChild(rect);
+    return svg;
+  }
+
+  // 개근: 화면의 개근 명단과 같은 기준 (출석 1회 이상, 결석 0회)
+  function printPerfect(students) {
+    return students.filter((s) => (Number(s.present) || 0) > 0 && (Number(s.absent) || 0) === 0);
+  }
+
+  function perfectPages(students, sessions, info) {
+    const all = printPerfect(students);
+    const pages = [];
+    for (let i = 0; i < Math.max(all.length, 1); i += PERFECT_ROWS) {
+      const list = all.slice(i, i + PERFECT_ROWS);
+      const { sheet, body } = printSheet(PRINT_TITLES.perfect, info, false);
+      const lead = el('p', 'att-print__lead', `예배 ${sessions.length}회에 빠지지 않은 학생 `);
+      lead.appendChild(el('strong', '', `${all.length}명`));
+      body.appendChild(lead);
+      const cols = el('div', 'att-print__cols');
+      const per = list.length > PERFECT_COLS ? Math.ceil(list.length / 2) : list.length;
+      for (let c = 0; c < list.length; c += per) {
+        const { table, tbody } = printTable('att-print__perfect', [...(leadOn() ? ['학년'] : []), '이름', '출석']);
+        list.slice(c, c + per).forEach((s) => {
+          const tr = el('tr');
+          if (leadOn()) tr.appendChild(el('td', '', groupName(s.group_id)));
+          tr.append(el('td', 'att-print__strong', s.name), el('td', '', `${Number(s.present) || 0}회`));
+          tbody.appendChild(tr);
+        });
+        cols.appendChild(table);
+      }
+      body.appendChild(cols);
+      pages.push(sheet);
+    }
+    return pages;
+  }
+
+  // 보고서: 묶음을 차례로 넣고 한 장을 넘으면 다음 장으로 옮김 (미리보기 안에서 높이를 잼)
+  function drawReport(students, sessions, data, info) {
+    const pages = print.pages;
+    pages.replaceChildren();
+    let page = null;
+    const add = (block) => {
+      if (!page) {
+        page = printSheet(PRINT_TITLES[print.format], info, false);
+        pages.appendChild(page.sheet);
+      }
+      page.body.appendChild(block);
+      if (page.body.scrollHeight > page.body.clientHeight + 1 && page.body.children.length > 1) {
+        page = null;
+        add(block);
+      }
+    };
+    const num = (x) => Number(x) || 0;
+    const percent = (p, a) => (p + a ? Math.round((100 * p) / (p + a)) : null);
+    const rateText = (r) => (r === null ? '-' : `${r}%`);
+    const perfect = printPerfect(students);
+
+    const nums = el('dl', 'att-print__nums');
+    const rate = data.average_rate;
+    [
+      ['예배 횟수', `${sessions.length}회`],
+      ['평균 출석 인원', `${oneDecimal(sessions.reduce((n, x) => n + num(x.present), 0) / sessions.length)}명`],
+      ['평균 출석률', rateText(rate === null || rate === undefined ? null : Number(rate))],
+      ['개근', `${perfect.length}명`],
+    ].forEach(([label, value]) => {
+      const box = el('div');
+      box.append(el('dt', '', label), el('dd', '', value));
+      nums.appendChild(box);
+    });
+    add(nums);
+
+    // 예배가 많으면 월별 평균
+    const monthly = sessions.length > REPORT_DAYS;
+    let lines = sessions.map((x) => ({
+      label: `${Number(x.date.slice(5, 7))}월 ${Number(x.date.slice(8, 10))}일`, p: num(x.present), a: num(x.absent),
+    }));
+    if (monthly) {
+      const map = new Map();
+      sessions.forEach((x) => {
+        const m = map.get(x.date.slice(0, 7)) || { n: 0, p: 0, a: 0 };
+        map.set(x.date.slice(0, 7), { n: m.n + 1, p: m.p + num(x.present), a: m.a + num(x.absent) });
+      });
+      const oneYear = new Set(sessions.map((x) => x.date.slice(0, 4))).size === 1;
+      lines = [...map].map(([ym, m]) => ({
+        label: `${oneYear ? '' : `${ym.slice(0, 4)}년 `}${Number(ym.slice(5))}월 (${m.n}회)`, p: m.p / m.n, a: m.a / m.n,
+      }));
+    }
+    for (let i = 0; i < lines.length; i += REPORT_ROWS) {
+      const { table, tbody } = printTable('att-print__days', [monthly ? '월별 평균' : '날짜', '출석', '결석', '출석률', '그래프']);
+      lines.slice(i, i + REPORT_ROWS).forEach((x) => {
+        const tr = el('tr');
+        const r = percent(x.p, x.a);
+        const text = (n) => (monthly ? oneDecimal(n) : String(n));
+        const bar = el('td');
+        bar.appendChild(printBar(r || 0));
+        tr.append(el('td', '', x.label), el('td', 'att-print__strong', text(x.p)), el('td', '', text(x.a)), el('td', '', rateText(r)), bar);
+        tbody.appendChild(tr);
+      });
+      add(table);
+    }
+
+    // 학년별 출석률 (학년을 하나만 골랐으면 뺌)
+    const grades = leadOn() ? groups.filter((g) => students.some((s) => s.group_id === g.id)) : [];
+    if (grades.length > 1) {
+      const box = el('section', 'att-print__part');
+      const { table, tbody } = printTable('', grades.map((g) => g.name));
+      const tr = el('tr');
+      grades.forEach((g) => {
+        const list = students.filter((s) => s.group_id === g.id);
+        const sum = (k) => list.reduce((n, s) => n + num(s[k]), 0);
+        tr.appendChild(el('td', 'att-print__strong', rateText(percent(sum('present'), sum('absent')))));
+      });
+      tbody.appendChild(tr);
+      box.append(el('h4', 'att-print__sub', '학년별 출석률'), table);
+      add(box);
+    }
+
+    const box = el('section', 'att-print__part');
+    box.appendChild(el('h4', 'att-print__sub', `개근 학생 ${perfect.length}명`));
+    if (perfect.length) {
+      const names = el('ul', 'att-print__names');
+      perfect.forEach((s) => {
+        const li = el('li', '', s.name);
+        const g = leadOn() ? groupName(s.group_id) : '';
+        if (g) li.append(' ', el('small', '', g));
+        names.appendChild(li);
+      });
+      box.appendChild(names);
+    }
+    add(box);
+  }
+
+  function removePrintCopy() {
+    document.querySelectorAll('body > .att-print').forEach((n) => n.remove());
+  }
+
+  // PDF 로 저장할 때 파일 이름이 되도록 인쇄하는 동안만 문서 제목을 바꿈
+  function printPages() {
+    removePrintCopy();
+    const copy = print.pages.cloneNode(true);
+    copy.removeAttribute('id');
+    copy.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(copy);
+    const before = document.title;
+    window.addEventListener('afterprint', () => { document.title = before; }, { once: true });
+    document.title = print.title;
+    window.print();
   }
 
   // ---------------------------------------------------------

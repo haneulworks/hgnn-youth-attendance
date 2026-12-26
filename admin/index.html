@@ -549,7 +549,13 @@
           </div>
         </div>
       </div>
-      <p class="att-card__desc">장기 결석은 기간과 상관없어요.</p>
+      <!-- 설명 줄: 오른쪽 끝에 인쇄 (PC에서만) -->
+      <div class="att-admin__stats-note">
+        <p class="att-card__desc">장기 결석은 기간과 상관없어요.</p>
+        <button class="att-btn att-btn--secondary att-btn--sm att-admin__print-open" id="btn-stats-print" type="button" aria-haspopup="dialog">
+          <svg class="att-admin__print-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 8V3h10v5"/><path d="M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M7 14h10v7H7z"/></svg>인쇄
+        </button>
+      </div>
 
       <form class="att-admin__range" id="stats-custom" novalidate hidden>
         <div class="att-alert att-alert--error att-admin__alert" id="stats-custom-error" role="status" aria-live="polite"></div>
@@ -665,6 +671,60 @@
     </div>
     <div class="att-dialog__actions">
       <button class="att-btn att-btn--secondary" type="button" data-dialog-cancel>닫기</button>
+    </div>
+  </dialog>
+
+  <!-- 통계 인쇄: 형식·기간·학년을 고르면 옆(휴대폰은 아래)에 미리보기. 종이 모양은 admin.js 가 만듦 -->
+  <dialog class="att-dialog att-admin__print-dialog" id="dialog-print" aria-labelledby="print-title">
+    <h2 class="att-dialog__title att-admin__print-title" id="print-title" tabindex="-1" autofocus>통계 인쇄</h2>
+    <div class="att-admin__print-body">
+      <div class="att-admin__print-options" id="print-options">
+        <div role="group" aria-labelledby="print-format-label">
+          <p class="att-field__label" id="print-format-label">인쇄 형식</p>
+          <div class="att-admin__print-formats">
+            <button class="att-admin__print-format" type="button" data-print-format="book" aria-pressed="true"><strong>출석부</strong><span>학생마다 주별 출석 표 (가로)</span></button>
+            <button class="att-admin__print-format" type="button" data-print-format="perfect" aria-pressed="false"><strong>개근 명단</strong><span>한 번도 빠지지 않은 학생</span></button>
+            <button class="att-admin__print-format" type="button" data-print-format="report" aria-pressed="false"><strong>보고서</strong><span>요약, 학년별 출석률, 개근 학생을 한 번에</span></button>
+          </div>
+        </div>
+        <div>
+          <div role="group" aria-labelledby="print-period-label">
+            <p class="att-field__label" id="print-period-label">기간</p>
+            <div class="att-admin__print-periods">
+              <button class="att-admin__print-period" type="button" data-print-period="month" aria-pressed="false">월</button>
+              <button class="att-admin__print-period" type="button" data-print-period="quarter" aria-pressed="false">분기</button>
+              <button class="att-admin__print-period" type="button" data-print-period="half" aria-pressed="false">반기</button>
+              <button class="att-admin__print-period" type="button" data-print-period="year" aria-pressed="true">연도</button>
+              <button class="att-admin__print-period" type="button" data-print-period="custom" aria-pressed="false">직접</button>
+            </div>
+          </div>
+          <div class="att-admin__print-picks" id="print-picks"></div>
+          <div class="att-admin__print-dates" id="print-custom" hidden>
+            <div class="att-field">
+              <label class="att-field__label" for="print-from">시작 날짜</label>
+              <input class="att-field__input" id="print-from" type="date" aria-describedby="print-msg">
+            </div>
+            <div class="att-field">
+              <label class="att-field__label" for="print-to">끝 날짜</label>
+              <input class="att-field__input" id="print-to" type="date" aria-describedby="print-msg">
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="att-admin__print-view" id="print-view" role="region" aria-label="미리보기" tabindex="0">
+        <p class="att-admin__print-msg" id="print-msg" role="status" aria-live="polite"></p>
+        <div class="att-print" id="print-pages"></div>
+      </div>
+    </div>
+    <div class="att-dialog__actions att-admin__print-actions">
+      <!-- 미리보기 장 넘기기: 두 장부터 버튼이 보임 -->
+      <div class="att-admin__print-pager" id="print-pager" role="group" aria-label="미리보기 넘기기" hidden>
+        <button class="att-text-btn" id="btn-print-prev" type="button">이전 장</button>
+        <span id="print-count"></span>
+        <button class="att-text-btn" id="btn-print-next" type="button">다음 장</button>
+      </div>
+      <button class="att-btn att-btn--secondary" type="button" data-dialog-cancel>닫기</button>
+      <button class="att-btn att-btn--primary" id="btn-print-go" type="button" disabled>인쇄하기</button>
     </div>
   </dialog>
 
