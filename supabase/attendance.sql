@@ -6,7 +6,7 @@
 -- 구조
 --   브라우저는 테이블을 직접 읽거나 쓸 수 없고, 아래 att_ 함수만 호출함
 --   학생·태블릿용 : att_tablet_qr, att_start, att_check_in, att_change_pin, att_my_status
---   관리자용      : att_admin_*  (최고관리자만. 반 선생님은 맡은 반에 필요한 것만)
+--   관리자용      : att_admin_*  (최고관리자만. 임원 선생님은 전체 보기, 반 선생님은 맡은 반에 필요한 것만)
 --   선생님 로그인 : att_staff_*  (이름 + 비밀번호. 로그인 값은 요청 헤더 x-att-staff 로 받음)
 -- =========================================================
 
@@ -105,7 +105,7 @@ alter table public.students
   add column if not exists class_id uuid references public.attendance_classes (id) on delete restrict;
 create index if not exists students_class_idx on public.students (class_id);
 
--- 선생님 (admin = 최고관리자, 출석 대상 아님 / teacher = 반 선생님, 출석 대상)
+-- 선생님 (admin = 최고관리자, 출석 대상 아님 / exec = 임원 선생님, 전체를 봄 / teacher = 반 선생님, 맡은 반만 봄)
 create table if not exists public.attendance_teachers (
   id            uuid primary key default gen_random_uuid(),
   name          text not null check (char_length(btrim(name)) between 1 and 20),
@@ -115,6 +115,11 @@ create table if not exists public.attendance_teachers (
   is_active     boolean not null default true,              -- 배정 해제하면 false (출석 기록은 남음)
   created_at    timestamptz not null default now()
 );
+-- 임원 선생님 권한과 출석 대상 여부 (이미 만든 테이블에도 적용)
+alter table public.attendance_teachers
+  add column if not exists takes_attendance boolean not null default true;  -- 임원 선생님만 끌 수 있음
+alter table public.attendance_teachers drop constraint if exists attendance_teachers_role_check;
+alter table public.attendance_teachers add constraint attendance_teachers_role_check check (role in ('admin', 'exec', 'teacher'));
 
 create table if not exists public.attendance_teacher_credentials (
   teacher_id   uuid primary key references public.attendance_teachers (id) on delete cascade,
@@ -431,7 +436,29 @@ begin
 end;
 $$;
 
--- 최고관리자 또는 반 선생님. 최고관리자면 true
+-- 전체를 볼 수 있는 사람: 최고관리자, 임원 선생님
+create or replace function attendance_private.sees_all()
+returns boolean language sql stable set search_path = '' as $$
+  select m.is_admin or exists (select 1 from public.attendance_teachers t where t.id = m.teacher_id and t.role = 'exec')
+    from attendance_private.me() m;
+$$;
+
+create or replace function attendance_private.require_sees_all()
+returns void language plpgsql stable set search_path = '' as $$
+begin
+  if not attendance_private.sees_all() then
+    raise exception '출석 관리자 권한이 없습니다.' using errcode = '42501';
+  end if;
+end;
+$$;
+
+-- 선생님 출석 대상 (최고관리자와 출석을 끈 임원 선생님은 빠짐)
+create or replace function attendance_private.takes_attendance(t public.attendance_teachers)
+returns boolean language sql immutable set search_path = '' as $$
+  select t.role <> 'admin' and t.takes_attendance;
+$$;
+
+-- 최고관리자 또는 선생님. 최고관리자면 true
 create or replace function attendance_private.require_staff()
 returns boolean language plpgsql stable set search_path = '' as $$
 declare m record;
@@ -444,13 +471,13 @@ begin
 end;
 $$;
 
--- 지금 부른 사람이 볼 수 있는 학생. 최고관리자는 모두, 반 선생님은 맡은 반만
+-- 지금 부른 사람이 볼 수 있는 학생. 최고관리자·임원 선생님은 모두, 반 선생님은 맡은 반만
 create or replace function attendance_private.my_students()
 returns setof uuid language plpgsql stable set search_path = '' as $$
 declare m record;
 begin
   select * into m from attendance_private.me();
-  if m.is_admin then
+  if attendance_private.sees_all() then
     return query select st.id from public.students st;
   elsif m.teacher_id is not null then
     return query select st.id from public.students st
@@ -572,10 +599,10 @@ begin
 end;
 $$;
 
--- 반 선생님이 직접 고친 기록인지 (최고관리자가 고쳤으면 false)
+-- 선생님이 직접 고친 기록인지 (최고관리자가 고쳤으면 false)
 create or replace function attendance_private.by_teacher(p_teacher uuid)
 returns boolean language sql stable set search_path = '' as $$
-  select exists (select 1 from public.attendance_teachers t where t.id = p_teacher and t.role = 'teacher');
+  select exists (select 1 from public.attendance_teachers t where t.id = p_teacher and t.role <> 'admin');
 $$;
 
 create or replace function attendance_private.classes_on()
@@ -650,7 +677,7 @@ begin
    where name_key = upper(replace(coalesce(p_name, ''), ' ', '')) and is_active;
   if not found and attendance_private.classes_on() and exists (
     select 1 from public.attendance_teachers t
-     where t.name_key = upper(replace(coalesce(p_name, ''), ' ', '')) and t.is_active and t.role = 'teacher') then
+     where t.name_key = upper(replace(coalesce(p_name, ''), ' ', '')) and t.is_active and attendance_private.takes_attendance(t)) then
     v_teacher := attendance_private.teacher_login(p_name, p_pin);
     if v_teacher is null then return jsonb_build_object('ok', false, 'code', 'invalid'); end if;
     select t.name into v_name from public.attendance_teachers t where t.id = v_teacher;
@@ -865,7 +892,7 @@ declare m record;
 begin
   select * into m from attendance_private.me();
   return jsonb_build_object(
-    'role', case when m.is_admin then 'admin' when m.teacher_id is not null then 'teacher' end,
+    'role', case when m.is_admin then 'admin' else (select t.role from public.attendance_teachers t where t.id = m.teacher_id) end,
     'name', (select t.name from public.attendance_teachers t where t.id = m.teacher_id),
     'classes', (
       select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name) order by c.sort_order, c.name), '[]')
@@ -878,9 +905,10 @@ $$;
 create or replace function public.att_admin_today(p_date date default null)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
 declare s public.attendance_sessions; d date := coalesce(p_date, attendance_private.today()); v_seen timestamptz;
-  v_admin boolean;
+  v_admin boolean; v_all boolean;
 begin
   v_admin := attendance_private.require_staff();
+  v_all := attendance_private.sees_all();
   if d = attendance_private.today() then s := attendance_private.today_session();
   else select * into s from public.attendance_sessions where service_date = d; end if;
   select tablet_seen_at into v_seen from public.attendance_settings where id = 1;
@@ -897,18 +925,18 @@ begin
           'checked_at', attendance_private.hhmm(r.checked_at)) order by st.name), '[]')
         from public.students st
         left join public.attendance_records r on r.student_id = st.id and r.session_id = s.id
-       where s.id is not null and (v_admin or st.id in (select attendance_private.my_students()))
+       where s.id is not null and (v_all or st.id in (select attendance_private.my_students()))
          and (r.student_id is not null
          or (st.is_active and st.registered_on <= d and s.finalized_at is null))),
     -- 선생님 명단 (기능이 꺼져 있거나 반 선생님이면 null)
-    'teachers', case when v_admin and attendance_private.classes_on() then (
+    'teachers', case when v_all and attendance_private.classes_on() then (
       select coalesce(jsonb_agg(jsonb_build_object(
           'id', t.id, 'name', t.name, 'status', coalesce(r.status, 'none'), 'method', r.method,
           'checked_at', attendance_private.hhmm(r.checked_at)) order by t.name), '[]')
         from public.attendance_teachers t
         left join public.attendance_teacher_records r on r.teacher_id = t.id and r.session_id = s.id
        where s.id is not null and (r.teacher_id is not null
-         or (t.is_active and t.role = 'teacher' and t.registered_on <= d and s.finalized_at is null))) end,
+         or (t.is_active and attendance_private.takes_attendance(t) and t.registered_on <= d and s.finalized_at is null))) end,
     -- 아직 마감하지 않은 지난 예배
     'unclosed_dates', case when not v_admin then '[]'::jsonb else (
       select coalesce(jsonb_agg(service_date order by service_date), '[]') from public.attendance_sessions
@@ -953,7 +981,7 @@ begin
   select * into s from public.attendance_sessions where id = p_session for update;
   if not found or s.is_rest then raise exception '출석을 입력할 수 있는 예배가 아닙니다.'; end if;
   if s.service_date > attendance_private.today() then raise exception '아직 지나지 않은 예배입니다.'; end if;
-  if not exists (select 1 from public.attendance_teachers t where t.id = p_teacher and t.role = 'teacher')
+  if not exists (select 1 from public.attendance_teachers t where t.id = p_teacher and attendance_private.takes_attendance(t))
      and not exists (select 1 from public.attendance_teacher_records r where r.session_id = p_session and r.teacher_id = p_teacher) then
     raise exception '출석 대상 선생님이 아니에요.';
   end if;
@@ -1004,7 +1032,7 @@ begin
   if attendance_private.classes_on() then
     insert into public.attendance_teacher_records (session_id, teacher_id, status, method, edited_by, edited_by_teacher)
     select p_session, t.id, 'absent', 'admin', auth.uid(), (select m.teacher_id from attendance_private.me() m) from public.attendance_teachers t
-     where t.is_active and t.role = 'teacher' and t.registered_on <= s.service_date
+     where t.is_active and attendance_private.takes_attendance(t) and t.registered_on <= s.service_date
     on conflict (session_id, teacher_id) do nothing;
   end if;
   select count(*) filter (where status = 'present'), count(*) filter (where status = 'absent')
@@ -1245,7 +1273,7 @@ returns jsonb language plpgsql stable security definer set search_path = '' as $
 begin
   perform attendance_private.require_admin();
   return (
-    select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'role', t.role,
+    select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'role', t.role, 'takes_attendance', t.takes_attendance,
         'is_active', t.is_active, 'registered_on', t.registered_on, 'must_change_pin', k.must_change,
         'class_ids', (select coalesce(jsonb_agg(tc.class_id), '[]')
           from public.attendance_teacher_classes tc where tc.teacher_id = t.id))
@@ -1267,22 +1295,25 @@ end;
 $$;
 
 -- 선생님 등록(p_id 가 null, 임시 비밀번호를 한 번만 돌려줌) · 수정. 배정 해제한 선생님을 저장하면 다시 사용
-create or replace function public.att_admin_save_teacher(p_id uuid, p_name text, p_role text, p_classes uuid[] default '{}')
+drop function if exists public.att_admin_save_teacher(uuid, text, text, uuid[]);
+create or replace function public.att_admin_save_teacher(
+  p_id uuid, p_name text, p_role text, p_classes uuid[] default '{}', p_takes boolean default true)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
 declare v_id uuid := p_id; v_pin text;
+  v_takes boolean := p_role is distinct from 'exec' or coalesce(p_takes, true);
 begin
   perform attendance_private.require_admin();
-  if p_role is null or p_role not in ('admin', 'teacher') then raise exception '권한을 골라 주세요.'; end if;
+  if p_role is null or p_role not in ('admin', 'exec', 'teacher') then raise exception '권한을 골라 주세요.'; end if;
   perform attendance_private.check_name_free(p_name, null, p_id);
   if p_id is null then
-    insert into public.attendance_teachers (name, role) values (btrim(p_name), p_role) returning id into v_id;
+    insert into public.attendance_teachers (name, role, takes_attendance) values (btrim(p_name), p_role, v_takes) returning id into v_id;
     v_pin := attendance_private.set_temp_pin(v_id);
   else
-    update public.attendance_teachers set name = btrim(p_name), role = p_role, is_active = true where id = p_id;
+    update public.attendance_teachers set name = btrim(p_name), role = p_role, takes_attendance = v_takes, is_active = true where id = p_id;
     if not found then raise exception '선생님을 찾을 수 없어요. 새로고침해 주세요.'; end if;
   end if;
   delete from public.attendance_teacher_classes where teacher_id = v_id;
-  if p_role = 'teacher' then
+  if p_role <> 'admin' then
     insert into public.attendance_teacher_classes (teacher_id, class_id)
     select v_id, c.id from public.attendance_classes c where c.id = any (coalesce(p_classes, '{}'));
   end if;
@@ -1332,7 +1363,7 @@ create or replace function public.att_admin_teacher_stats(p_from date, p_to date
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare v_weeks integer; v_sessions jsonb; v_teachers jsonb; v_absent jsonb;
 begin
-  perform attendance_private.require_admin();
+  perform attendance_private.require_sees_all();
   select absent_weeks into v_weeks from public.attendance_settings where id = 1;
   -- 선생님 출석을 시작하기 전 예배(기록 없음)는 세지 않음
   select coalesce(jsonb_agg(jsonb_build_object('date', x.service_date, 'present', x.present, 'absent', x.absent)
@@ -1347,7 +1378,7 @@ begin
            'present', y.p, 'absent', y.a, 'last_present', y.lp,
            'rate', round(100.0 * y.p / nullif(y.p + y.a, 0))) order by y.name), '[]') into v_teachers
     from (
-      select t.id, t.name, t.is_active, t.role,
+      select t.id, t.name, t.is_active, attendance_private.takes_attendance(t) as takes,
         count(*) filter (where r.status = 'present' and s.id is not null) as p,
         count(*) filter (where r.status = 'absent' and s.id is not null) as a,
         max(s.service_date) filter (where r.status = 'present') as lp
@@ -1356,7 +1387,7 @@ begin
         left join public.attendance_sessions s on s.id = r.session_id and s.finalized_at is not null and not s.is_rest
          and s.service_date between p_from and p_to
        group by t.id) y
-   where (y.role = 'teacher' and y.is_active) or y.p + y.a > 0;
+   where (y.takes and y.is_active) or y.p + y.a > 0;
   select coalesce(jsonb_agg(jsonb_build_object('id', z.id, 'name', z.name, 'weeks', z.weeks)
            order by z.weeks desc, z.name), '[]') into v_absent
     from (
@@ -1364,7 +1395,7 @@ begin
         from public.attendance_teachers t
         join public.attendance_teacher_records r on r.teacher_id = t.id and r.status = 'absent'
         join public.attendance_sessions s on s.id = r.session_id and s.finalized_at is not null and not s.is_rest
-       where t.is_active and t.role = 'teacher'
+       where t.is_active and attendance_private.takes_attendance(t)
          and s.service_date > coalesce((
            select max(s2.service_date) from public.attendance_teacher_records r2
              join public.attendance_sessions s2 on s2.id = r2.session_id and s2.finalized_at is not null and not s2.is_rest
@@ -1383,7 +1414,7 @@ $$;
 create or replace function public.att_admin_teacher_detail(p_id uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 begin
-  perform attendance_private.require_admin();
+  perform attendance_private.require_sees_all();
   return (
     select jsonb_build_object('id', t.id, 'name', t.name, 'registered_on', t.registered_on,
       'records', (
@@ -1396,17 +1427,23 @@ end;
 $$;
 
 -- 출석 통계 (그룹·반을 골라도 순위는 전체 기준). 반 선생님은 맡은 반만 세고 순위는 보내지 않음
+--   p_mine = true 면 임원 선생님도 맡은 반만
 drop function if exists public.att_admin_stats(date, date, uuid);
+drop function if exists public.att_admin_stats(date, date, uuid, uuid);
 create or replace function public.att_admin_stats(
-  p_from date, p_to date, p_group uuid default null, p_class uuid default null)
+  p_from date, p_to date, p_group uuid default null, p_class uuid default null, p_mine boolean default false)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare v_weeks integer; v_sessions jsonb; v_students jsonb; v_absent jsonb;
-  v_admin boolean; v_ids uuid[];
+  v_all boolean; v_ids uuid[];
 begin
-  v_admin := attendance_private.require_staff();
+  perform attendance_private.require_staff();
+  v_all := attendance_private.sees_all() and not coalesce(p_mine, false);
   select coalesce(array_agg(st.id), '{}') into v_ids from public.students st
    where st.id in (select attendance_private.my_students())
-     and (p_group is null or st.group_id = p_group) and (p_class is null or st.class_id = p_class);
+     and (p_group is null or st.group_id = p_group) and (p_class is null or st.class_id = p_class)
+     and (not coalesce(p_mine, false) or st.class_id in (
+       select tc.class_id from public.attendance_teacher_classes tc
+        where tc.teacher_id = (select m.teacher_id from attendance_private.me() m)));
   select absent_weeks into v_weeks from public.attendance_settings where id = 1;
 
   select coalesce(jsonb_agg(jsonb_build_object('date', x.service_date, 'present', x.present, 'absent', x.absent)
@@ -1422,10 +1459,10 @@ begin
 
   select coalesce(jsonb_agg(jsonb_build_object(
            'id', st.id, 'name', st.name, 'group_id', st.group_id, 'class_id', st.class_id, 'is_active', st.is_active,
-           'rank', case when v_admin then t.rank_no end,
+           'rank', case when v_all then t.rank_no end,
            'present', t.present_count, 'absent', t.absent_count, 'last_present', t.last_present,
            'rate', round(100.0 * t.present_count / nullif(t.present_count + t.absent_count, 0)))
-           order by case when v_admin then t.rank_no end nulls last, st.name), '[]') into v_students
+           order by case when v_all then t.rank_no end nulls last, st.name), '[]') into v_students
     from attendance_private.admin_student_totals(p_from, p_to) t join public.students st on st.id = t.student_id
    where st.id = any (v_ids);
 
@@ -1471,7 +1508,7 @@ begin
 end;
 $$;
 
--- 설정 조회. 반 선생님에게는 화면에 필요한 값만 (초기 비밀번호·특정일은 보내지 않음)
+-- 설정 조회. 임원·반 선생님에게는 화면에 필요한 값만 (초기 비밀번호·특정일은 보내지 않음)
 create or replace function public.att_admin_settings()
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 begin

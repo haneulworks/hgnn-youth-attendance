@@ -2815,6 +2815,7 @@ tr > .att-table__actions {
 }
 .att-admin__who {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1.2rem;
@@ -2823,6 +2824,12 @@ tr > .att-table__actions {
   font-size: 1.8rem;
   font-weight: 700;
   line-height: 1.4;
+}
+.att-admin__scope {
+  display: flex;
+  flex: none;
+  gap: 0.8rem;
+  margin-left: auto;
 }
 .att-admin__kind {
   margin-top: 1.6rem;
@@ -2908,6 +2915,9 @@ tr > .att-table__actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.8rem;
+}
+.att-admin__roles {
+  grid-template-columns: minmax(0, 1fr);
 }
 .att-admin__checks {
   margin-top: 0.8rem;

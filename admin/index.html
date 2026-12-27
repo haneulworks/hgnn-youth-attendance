@@ -111,9 +111,9 @@
       <p class="att-notice__desc">최고관리자에게 반 배정을 부탁해 주세요.</p>
     </section>
 
-    <!-- 로그인 후. data-admin-only: 최고관리자에게만 보임 (반 선생님이면 admin.js 가 숨김, 서버도 막음) -->
+    <!-- 로그인 후. data-admin-only: 최고관리자에게만 보임 (반·임원 선생님이면 admin.js 가 숨김, 서버도 막음) -->
     <div id="view-app" hidden>
-      <!-- 반 선생님: 이름과 맡은 반. 두 반 이상이면 오른쪽에 반 셀렉트 (admin.js) -->
+      <!-- 반·임원 선생님: 이름과 맡은 반. 두 반 이상이면 반 셀렉트, 담임을 맡은 임원이면 "내 반 | 전체" (admin.js) -->
       <div class="att-admin__who" id="who" hidden><p id="who-name"></p></div>
 
       <nav class="att-tabs" id="tabs" aria-label="관리자 메뉴">
@@ -238,7 +238,7 @@
           <div class="att-admin__card-head att-admin__card-head--center">
             <h3 class="att-card__title" id="list-title"><span id="list-label">학생 목록</span> <span class="att-admin__count" id="students-count"></span></h3>
             <!-- 학년 기능이 켜지면 검색칸 앞에 학년 셀렉트 (admin.js) -->
-            <div class="att-admin__head-tools" data-admin-only>
+            <div class="att-admin__head-tools" id="students-tools">
               <div class="att-field att-field--inline att-field--stack-sm att-admin__search">
                 <label class="att-field__label" for="students-search">이름 검색</label>
                 <input class="att-field__input" id="students-search" type="search" maxlength="20" autocomplete="off" spellcheck="false">
@@ -909,6 +909,10 @@
               <span><strong>반 선생님</strong><small>맡은 반만 봐요</small></span>
             </label>
             <label class="att-admin__role">
+              <input class="att-checkbox__input" type="radio" name="teacher-role" value="exec">
+              <span><strong>임원 선생님</strong><small>전체를 봐요</small></span>
+            </label>
+            <label class="att-admin__role">
               <input class="att-checkbox__input" type="radio" name="teacher-role" value="admin">
               <span><strong>최고관리자</strong><small>모두 보고 바꿔요</small></span>
             </label>
@@ -919,6 +923,14 @@
           <p class="att-field__caption" id="teacher-class-caption">맡은 반이 없으면 비워 두세요. 선생님 출석 명단에는 나와요.</p>
           <div class="att-admin__checks" id="teacher-classes"></div>
         </fieldset>
+        <!-- 임원 선생님만 -->
+        <div class="att-admin__set" id="teacher-takes-set" hidden>
+          <label class="att-checkbox">
+            <input class="att-checkbox__input" id="teacher-takes" type="checkbox" aria-describedby="teacher-takes-caption">
+            <span class="att-checkbox__label">출석 체크하기</span>
+          </label>
+          <p class="att-field__caption" id="teacher-takes-caption">끄면 선생님 출석 명단에 나오지 않아요.</p>
+        </div>
         <div class="att-admin__edit-more" id="teacher-more">
           <button class="att-btn att-btn--secondary att-btn--sm" id="btn-teacher-pin" type="button">비밀번호 초기화</button>
           <button class="att-btn att-btn--danger att-btn--sm" id="btn-teacher-release" type="button">배정 해제</button>

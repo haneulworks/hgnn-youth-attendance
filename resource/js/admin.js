@@ -2,7 +2,7 @@
    관리자: 로그인, 오늘의 출석, 출석 통계(2차), 학생 관리, 반 관리, 출석 설정 (admin/index.html)
    - 이름 + 비밀번호 로그인(att_staff_login). 받은 로그인 값은 sessionStorage 에 두고 x-att-staff 헤더로 보냄
      이메일을 입력하면 예전 관리자 계정(supabase-js)으로 로그인. 새 방식을 확인한 뒤 뺄 예정
-   - 권한은 att_staff_me 로 확인. 최고관리자(admin)는 모두, 반 선생님(teacher)은 맡은 반만. 서버가 함수마다 다시 확인함
+   - 권한은 att_staff_me 로 확인. 최고관리자(admin)는 모두, 임원 선생님(exec)은 전체 보기(담임이면 "내 반 | 전체"), 반 선생님(teacher)은 맡은 반만. 서버가 함수마다 다시 확인함
    - 관리자 함수는 sb.rpc() 로만 호출 (테이블 직접 조회 안 함)
    - 서버 문구(error.message)는 그대로 알림에 보여줌. 권한 오류·세션 만료면 로그인 화면으로
    - 학생 이름, 서버 문구는 textContent 로만 넣음 (innerHTML 안 씀)
@@ -68,8 +68,9 @@
   };
 
   let signedIn = false;     // 권한 확인까지 끝난 상태
-  let me = null;            // att_staff_me 응답 { role: 'admin' | 'teacher', name, classes }
-  let kind = 's';           // 최고관리자가 보는 명단: 's' 학생 | 't' 선생님 (오늘의 출석·출석 통계)
+  let me = null;            // att_staff_me 응답 { role: 'admin' | 'exec' | 'teacher', name, classes }
+  let scope = 'mine';       // 담임을 맡은 임원 선생님이 보는 범위: 'mine' 내 반 | 'all' 전체
+  let kind = 's';           // 전체를 볼 때 고른 명단: 's' 학생 | 't' 선생님 (오늘의 출석·출석 통계)
   let teacherClass = 'all'; // 두 반 이상 맡은 선생님이 고른 반: 'all' | class id
   let settings = null;      // att_admin_settings 응답 (initial_pin 은 지운 뒤 보관)
   let today = null;         // att_admin_today 응답
@@ -84,8 +85,18 @@
     $('btn-logout').hidden = name !== 'app' && name !== 'none';
   }
 
+  // 최고관리자가 아닌 선생님 (반·임원). 할 수 있는 일을 가를 때 씀
   function isTeacher() {
-    return !!me && me.role === 'teacher';
+    return !!me && me.role !== 'admin';
+  }
+
+  function isExec() {
+    return !!me && me.role === 'exec';
+  }
+
+  // 지금 맡은 반만 보는 중인지. 무엇이 보일지를 가를 때 씀
+  function onlyMine() {
+    return isTeacher() && !(isExec() && (scope === 'all' || me.classes.length === 0));
   }
 
   // 문구에 넣는 말. 두 말 모두 받침이 있어 뒤 조사(이·을·은)가 같음
@@ -218,6 +229,7 @@
     settings = null;
     me = null;
     kind = 's';
+    scope = 'mine';
     teacherClass = 'all';
     applyRole();
     syncClasses();
@@ -404,12 +416,12 @@
       return;
     }
     const d = who.data || {};
-    if (d.role !== 'admin' && d.role !== 'teacher') {
+    if (!['admin', 'exec', 'teacher'].includes(d.role)) {
       await expire(staffToken ? EXPIRED_TEXT : NO_ADMIN_TEXT);
       return;
     }
     me = { role: d.role, name: d.name || '', classes: Array.isArray(d.classes) ? d.classes : [] };
-    if (isTeacher() && me.classes.length === 0) {
+    if (me.role === 'teacher' && me.classes.length === 0) {
       show('none');
       $('none-title').focus();
       return;
@@ -447,6 +459,32 @@
   // ---------------------------------------------------------
   // 권한에 맞춘 화면 (반 선생님이면 맡은 반만, 최고관리자용 조작은 숨김)
   // ---------------------------------------------------------
+  // 내 반 | 전체: 담임을 맡은 임원 선생님만. 메뉴 위 이름 줄에 있어 모든 메뉴에 이어짐
+  const scopeBox = el('div', 'att-admin__scope');
+  scopeBox.setAttribute('role', 'group');
+  scopeBox.setAttribute('aria-label', '볼 범위 고르기');
+  [['mine', '내 반'], ['all', '전체']].forEach(([value, label]) => {
+    const btn = button(label, 'secondary', () => pickScope(value));
+    btn.classList.add('att-btn--sm');
+    btn.dataset.scope = value;
+    scopeBox.appendChild(btn);
+  });
+
+  function pickScope(value) {
+    if (value === scope) return;
+    scope = value;
+    if (onlyMine()) kind = 's';
+    setMsg(todayMsg, '');
+    setMsg(studentsMsg, '');
+    applyRole();
+    syncGroups();
+    const tab = currentTab();
+    renderKind(tab);
+    if (today) renderToday(today);
+    renderStudents();
+    if (tab === 'stats') loadStats();
+  }
+
   const kindBox = el('div', 'att-admin__choices att-admin__kind');
   kindBox.setAttribute('role', 'group');
   kindBox.setAttribute('aria-label', '명단 고르기');
@@ -460,9 +498,12 @@
   function applyRole() {
     const t = isTeacher();
     document.querySelectorAll('[data-admin-only]').forEach((n) => { n.hidden = t; });
-    $('tabs').querySelector('[data-tab="students"]').textContent = t ? '우리 반 학생' : '학생 관리';
-    $('students-title').textContent = t ? '우리 반 학생' : '학생 관리';
-    $('list-label').textContent = t ? '우리 반 학생' : '학생 목록';
+    $('tabs').querySelector('[data-tab="students"]').textContent = t && !isExec() ? '우리 반 학생' : '학생 관리';
+    const mine = onlyMine();
+    const listName = mine ? '우리 반 학생' : (t ? '전체 학생' : '학생 목록');
+    $('students-title').textContent = t ? listName : '학생 관리';
+    $('list-label').textContent = listName;
+    $('students-tools').hidden = mine; // 이름 검색·학년: 전체를 볼 때만
     ['students-desc', 'students-note', 'today-note'].forEach((id) => { $(id).hidden = !t; });
     // QR 카드: 최고관리자는 맨 위, 반 선생님은 맨 아래 (필요할 때만 누르게)
     if (t) $('panel-today').appendChild($('today-qr'));
@@ -471,23 +512,38 @@
     $('btn-qr-open').classList.toggle('att-btn--secondary', t);
 
     $('who').hidden = !t;
-    const many = t && me.classes.length > 1;
-    $('who-name').textContent = t ? `${me.name} 선생님${many ? '' : ` · ${me.classes.map((c) => c.name).join('')}`}` : '';
+    const many = mine && me.classes.length > 1;
+    const place = isExec() ? '임원' : (many ? '' : me && me.classes.map((c) => c.name).join(''));
+    $('who-name').textContent = t ? `${me.name} 선생님${place ? ` · ${place}` : ''}` : '';
+    if (isExec() && me.classes.length) {
+      if (!scopeBox.isConnected) $('who').appendChild(scopeBox);
+      scopeBox.querySelectorAll('[data-scope]').forEach((btn) => {
+        const picked = btn.dataset.scope === scope;
+        btn.setAttribute('aria-pressed', String(picked));
+        btn.classList.toggle('att-btn--primary', picked);
+        btn.classList.toggle('att-btn--secondary', !picked);
+      });
+    } else {
+      scopeBox.remove();
+    }
     if (many) {
-      whoSelect.setOptions([{ value: 'all', label: '전체' }, ...me.classes.map((c) => ({ value: c.id, label: c.name }))], teacherClass);
+      // 임원은 "전체" 버튼과 헷갈리지 않게 다른 말로
+      whoSelect.setOptions([{ value: 'all', label: isExec() ? '내 반 모두' : '전체' }, ...me.classes.map((c) => ({ value: c.id, label: c.name }))], teacherClass);
       $('who').appendChild(whoSelect.field);
     } else {
       whoSelect.field.remove();
     }
   }
 
-  function inTeacherClass(s) {
-    return teacherClass === 'all' || s.class_id === teacherClass;
+  // 지금 보는 범위의 학생인지 (임원 선생님에게는 서버가 전체를 주므로 "내 반"은 여기서 거름)
+  function inScope(s) {
+    if (!onlyMine()) return true;
+    return teacherClass === 'all' ? me.classes.some((c) => c.id === s.class_id) : s.class_id === teacherClass;
   }
 
   // 지금 보는 반 이름 (인쇄 머리)
   function teacherClassLabel() {
-    if (!isTeacher()) return '';
+    if (!onlyMine()) return '';
     return me.classes.filter((c) => teacherClass === 'all' || c.id === teacherClass).map((c) => c.name).join(', ');
   }
 
@@ -498,9 +554,9 @@
     if (currentTab() === 'stats') loadStats();
   }
 
-  // 학생·선생님 고르기: 최고관리자, 반 기능이 켜졌을 때, 오늘의 출석·출석 통계에서만
+  // 학생·선생님 고르기: 전체를 볼 때, 반 기능이 켜졌을 때, 오늘의 출석·출석 통계에서만
   function renderKind(tab) {
-    const on = classesOn() && (tab === 'today' || tab === 'stats');
+    const on = classesOn() && !onlyMine() && (tab === 'today' || tab === 'stats');
     if (!classesOn()) kind = 's';
     if (!on) {
       kindBox.remove();
@@ -795,8 +851,9 @@
     const isToday = t.date === seoulToday();
     // 반 선생님 안내: 고칠 수 있는 날과 없는 날
     $('today-note').textContent = !isToday ? '지난 예배는 볼 수만 있어요.'
+      : kind === 't' ? '선생님 출석은 볼 수만 있어요.'
       : t.state === 'closed' ? '마감한 뒤에도 오늘 출석은 고칠 수 있어요.' : '출석 마감은 최고관리자가 해요.';
-    const kids = (Array.isArray(t.students) ? t.students : []).filter((s) => !isTeacher() || inTeacherClass(s));
+    const kids = (Array.isArray(t.students) ? t.students : []).filter(inScope);
     const teachers = Array.isArray(t.teachers) ? t.teachers : null; // 반 기능이 꺼졌거나 반 선생님이면 null
     const list = kind === 't' ? (teachers || []) : kids;
 
@@ -863,7 +920,7 @@
   // 지금 할 일 한 줄. 할 일이 없으면 비움 (같은 글이면 다시 쓰지 않아 자동 갱신 때 또 읽지 않음)
   function renderGuide(t, isToday, qrTime) {
     let text = '';
-    if (isToday && t.state === 'ended') text = isTeacher() ? '우리 반 명단을 확인해 주세요.' : '명단을 확인하고 마감해 주세요.';
+    if (isToday && t.state === 'ended') text = isTeacher() ? (onlyMine() ? '우리 반 명단을 확인해 주세요.' : '명단을 확인해 주세요.') : '명단을 확인하고 마감해 주세요.';
     else if (!isTeacher() && qrTime && !t.tablet_online && !t.backup_qr_enabled) text = 'QR을 띄워 주세요.';
     if ($('today-guide').textContent !== text) $('today-guide').textContent = text;
   }
@@ -900,8 +957,8 @@
     const w = word(kind);
     const filtering = kind === 's' && groupsActive && todayGrade !== 'all';
     const list = filtering ? all.filter((s) => matchGrade(s, todayGrade)) : all;
-    // 반 선생님은 오늘 예배만 고칠 수 있음 (서버와 같음)
-    const opts = { k: kind, viewOnly: isTeacher() && today.date !== seoulToday() };
+    // 반·임원 선생님은 오늘 학생 출석만 고칠 수 있음 (서버와 같음)
+    const opts = { k: kind, viewOnly: isTeacher() && (kind === 't' || today.date !== seoulToday()) };
     todayTools.hidden = kind === 't';
     $('today-count').textContent = filtering ? `${gradeLabel(todayGrade)} ${list.length}명` : '';
     if (list.length === 0) {
@@ -1297,11 +1354,11 @@
   }
 
   function renderStudents() {
-    const teacher = isTeacher(); // 우리 반 학생: 비밀번호 초기화만
-    const q = teacher ? '' : nameKey(search.value);
+    const teacher = isTeacher(); // 최고관리자가 아니면 비밀번호 초기화만
+    const q = onlyMine() ? '' : nameKey(search.value);
     // 학년 거르기 → 이름 검색. 인원 수는 학년 거르기 결과 기준
     const filtering = groupsActive && studentsGrade !== 'all';
-    const mine = teacher ? students.filter(inTeacherClass) : students;
+    const mine = students.filter(inScope);
     const inGrade = filtering ? mine.filter((s) => matchGrade(s, studentsGrade)) : mine;
     const list = q ? inGrade.filter((s) => nameKey(s.name).includes(q)) : inGrade;
     $('students-count').textContent = `${inGrade.length}명`;
@@ -2233,7 +2290,8 @@
   function callStats(k, from, to, group) {
     if (k === 't') return call('att_admin_teacher_stats', { p_from: from, p_to: to });
     const params = { p_from: from, p_to: to, p_group: group };
-    if (isTeacher() && teacherClass !== 'all') params.p_class = teacherClass;
+    if (onlyMine() && teacherClass !== 'all') params.p_class = teacherClass;
+    else if (onlyMine() && isExec()) params.p_mine = true;
     return call('att_admin_stats', params);
   }
 
@@ -2246,7 +2304,7 @@
     const sessions = Array.isArray(d.sessions) ? d.sessions : [];
     const has = sessions.length > 0;
 
-    stats.scope.textContent = isTeacher() ? '우리 반 학생만 계산해요.' : (classesOn() ? '학생과 선생님은 따로 계산해요.' : '');
+    stats.scope.textContent = onlyMine() ? '우리 반 학생만 계산해요.' : (classesOn() ? '학생과 선생님은 따로 계산해요.' : '');
     stats.empty.hidden = has;
     stats.summary.hidden = !has;
     stats.charts.hidden = !has;
@@ -2343,7 +2401,7 @@
       return;
     }
     const filtering = statsKind === 's' && groupsActive && statsGrade !== 'all';
-    const list = people.filter((s) => (!filtering || matchGrade(s, statsGrade)) && (!isTeacher() || inTeacherClass(s)));
+    const list = people.filter((s) => (!filtering || matchGrade(s, statsGrade)) && (statsKind === 't' || inScope(s)));
     const absent = list.filter((s) => s.status === 'absent');
     const present = list.filter((s) => s.status === 'present');
     stats.dayDesc.textContent = `${filtering ? `${gradeLabel(statsGrade)} ` : ''}출석 ${present.length}명, 결석 ${absent.length}명`;
@@ -2429,7 +2487,7 @@
 
   // 학년 순서 (groups 는 sort_order 순). 학년이 없으면 맨 뒤
   function gradeRank(s) {
-    const order = isTeacher() ? me.classes : groups;
+    const order = onlyMine() ? me.classes : groups;
     const i = order.findIndex((g) => g.id === leadKey(s));
     return i < 0 ? order.length : i;
   }
@@ -2698,8 +2756,8 @@
     p.formats.forEach((b) => {
       const note = b.querySelector('span');
       const base = note.dataset.base || (note.dataset.base = note.textContent);
-      // 학년별 표는 최고관리자가 학생을 볼 때만 보고서에 나옴
-      note.textContent = (useGrade && !isTeacher() ? base : base.replace('학년별 출석률, ', '')).replace('학생', word(p.kind));
+      // 학년별 표는 전체 학생을 볼 때만 보고서에 나옴
+      note.textContent = (useGrade && !onlyMine() ? base : base.replace('학년별 출석률, ', '')).replace('학생', word(p.kind));
     });
     setPrintPeriod(statsPeriod);
     openDialog(p.dialog, btn);
@@ -3121,7 +3179,7 @@
     }
 
     // 학년별 출석률 (학년을 하나만 골랐으면 뺌)
-    const grades = !isTeacher() && leadOn(print.kind) ? groups.filter((g) => students.some((s) => s.group_id === g.id)) : [];
+    const grades = !onlyMine() && leadOn(print.kind) ? groups.filter((g) => students.some((s) => s.group_id === g.id)) : [];
     if (grades.length > 1) {
       const box = el('section', 'att-print__part');
       const { table, tbody } = printTable('', grades.map((g) => g.name));
@@ -3183,7 +3241,7 @@
   let statsGrade = 'all';     // 'all' | group id (서버 p_group 은 학년 하나만 받음)
 
   function groupsOn() {
-    return !isTeacher() && !!(settings && settings.feature_groups === true);
+    return !onlyMine() && !!(settings && settings.feature_groups === true);
   }
 
   function groupName(id) {
@@ -3203,25 +3261,25 @@
     return groupName(value) || '전체';
   }
 
-  // 이름 앞 칸 (공통 __lead): 최고관리자는 학년(기능이 켜졌을 때), 반 선생님은 반(두 반 이상일 때)
+  // 이름 앞 칸 (공통 __lead): 전체를 볼 때는 학년(기능이 켜졌을 때), 맡은 반만 볼 때는 반(두 반 이상일 때)
   // 넓은 화면(표)은 __lead 칸, 좁은 화면(목록)은 이름 칸 안 __lead-inline 이 보임 (공통 규칙)
   // k 가 't'(선생님 명단)면 없음
   function leadOn(k) {
     if (k === 't') return false;
-    return isTeacher() ? me.classes.length > 1 : groupsActive && groups.length > 0;
+    return onlyMine() ? me.classes.length > 1 : groupsActive && groups.length > 0;
   }
 
   function leadHead() {
-    return isTeacher() ? '반' : '학년';
+    return onlyMine() ? '반' : '학년';
   }
 
   function leadKey(s) {
-    return isTeacher() ? s.class_id : s.group_id;
+    return onlyMine() ? s.class_id : s.group_id;
   }
 
   // 반은 이름 앞에서 "반" 글자를 뺌 ("중2 김믿음", 사용자 결정 2026-12-27)
   function leadText(s) {
-    if (!isTeacher()) return groupName(s.group_id);
+    if (!onlyMine()) return groupName(s.group_id);
     const c = me.classes.find((x) => x.id === s.class_id);
     return c ? c.name.replace(/반(?=·|$)/g, '') : '';
   }
@@ -3400,7 +3458,7 @@
       if (!todayTools.isConnected) $('today-list-title').after(todayTools);
       pairWithName(addRow, addName, addGrade.field);
       pairWithName(editRow, editName, editGrade.field);
-      if (!document.contains(promoteCard)) {
+      if (!isTeacher() && !document.contains(promoteCard)) {
         tplPromote.before(promoteCard);
         document.body.appendChild(promoteDialog);
       }
@@ -3518,7 +3576,7 @@
   }
 
   function classesOn() {
-    return classesAllowed() && settings.feature_classes === true;
+    return !!settings && settings.feature_classes === true;
   }
 
   function classesReady() {
@@ -3567,6 +3625,9 @@
       roles: [...frag.querySelectorAll('[name="teacher-role"]')],
       teacherSet: q('teacher-class-set'),
       teacherClasses: q('teacher-classes'),
+      teacherClassCaption: q('teacher-class-caption'),
+      teacherTakesSet: q('teacher-takes-set'),
+      teacherTakes: q('teacher-takes'),
       teacherMore: q('teacher-more'),
       teacherOk: q('btn-teacher'),
       teacherPin: q('btn-teacher-pin'),
@@ -3707,12 +3768,14 @@
       const state = el('td');
       const badges = el('span', 'att-admin__badges');
       if (!t.is_active) badges.appendChild(el('span', 'att-badge', '배정 해제'));
-      else badges.appendChild(t.role === 'admin' ? el('span', 'att-badge att-badge--info', '최고관리자') : el('span', 'att-badge', '반 선생님'));
+      else if (t.role === 'admin') badges.appendChild(el('span', 'att-badge att-badge--info', '최고관리자'));
+      else badges.appendChild(el('span', 'att-badge', t.role === 'exec' ? '임원 선생님' : '반 선생님'));
       state.appendChild(badges);
       let note = '기록만 남아 있어요.';
       if (t.is_active) {
         const mine = classes.filter((c) => (t.class_ids || []).includes(c.id)).map((c) => c.name).join(', ');
-        note = t.role === 'admin' ? '모든 반' : (mine || '맡은 반 없음');
+        note = t.role === 'admin' ? '모든 반' : (mine || (t.role === 'exec' ? '담임 없음' : '맡은 반 없음'));
+        if (t.role === 'exec' && t.takes_attendance === false) note += ' · 출석 안 함';
         if (t.must_change_pin) note += ' · 비밀번호 변경 전';
       }
       const act = el('td', 'att-table__actions');
@@ -3893,7 +3956,12 @@
   }
 
   function syncTeacherRole() {
-    cls.teacherSet.hidden = teacherRole() === 'admin';
+    const role = teacherRole();
+    cls.teacherSet.hidden = role === 'admin';
+    cls.teacherClassCaption.textContent = role === 'exec'
+      ? '담임을 맡은 반만 골라 주세요. 없으면 비워 두세요.'
+      : '맡은 반이 없으면 비워 두세요. 선생님 출석 명단에는 나와요.';
+    cls.teacherTakesSet.hidden = role !== 'exec';
   }
 
   function openTeacher(btn, t) {
@@ -3905,6 +3973,7 @@
       ? '이름을 바꾸면 출석할 때도 새 이름을 입력해야 해요.'
       : '이 이름으로 출석하고 로그인해요.';
     cls.roles.forEach((r) => { r.checked = r.value === (t ? t.role : 'teacher'); });
+    cls.teacherTakes.checked = !t || t.takes_attendance !== false;
     syncTeacherRole();
     cls.teacherClasses.replaceChildren();
     if (!classes.length) cls.teacherClasses.appendChild(el('p', 'att-field__caption', '아직 만든 반이 없어요.'));
@@ -3945,7 +4014,9 @@
     }
     const ids = role === 'admin' ? [] : [...cls.teacherClasses.querySelectorAll('input:checked')].map((i) => i.value);
     withBusy(cls.teacherOk, '저장하고 있어요', async () => {
-      const res = await call('att_admin_save_teacher', { p_id: t ? t.id : null, p_name: name, p_role: role, p_classes: ids });
+      const params = { p_id: t ? t.id : null, p_name: name, p_role: role, p_classes: ids };
+      if (role === 'exec') params.p_takes = cls.teacherTakes.checked;
+      const res = await call('att_admin_save_teacher', params);
       if (!res.ok) {
         if (!res.auth) setError(cls.teacherError, res.message, []);
         return;
