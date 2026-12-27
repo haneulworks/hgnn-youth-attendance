@@ -231,6 +231,10 @@ $field-icon-space: $field-icon-inset + $field-icon-size + $field-icon-gap; // �
 // 아래 꺾쇠 (viewBox 24 안 가로 16, 시계·달력 아이콘과 눈에 보이는 크기를 맞춤. 선 2, 색 $text-secondary #4a5563)
 $field-select-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234a5563' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 8 8 8 8-8'/%3E%3C/svg%3E");
 
+// 달력·시계 (날짜·시간 입력칸). 브라우저 아이콘은 안드로이드에서 화살표로 바뀌어 직접 그림. 꺾쇠와 같은 선 2·색
+$field-date-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234a5563' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E");
+$field-time-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234a5563' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
+
 // 체크 (고른 항목 표시, 커스텀 셀렉트 목록). 꺾쇠와 같은 viewBox 24·선 2, 색 $color-primary #2457c5
 $field-check-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232457c5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
 

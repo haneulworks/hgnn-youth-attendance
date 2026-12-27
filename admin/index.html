@@ -113,7 +113,7 @@
 
     <!-- 로그인 후. data-admin-only: 최고관리자에게만 보임 (반·임원 선생님이면 admin.js 가 숨김, 서버도 막음) -->
     <div id="view-app" hidden>
-      <!-- 반·임원 선생님: 이름과 맡은 반. 두 반 이상이면 반 셀렉트, 담임을 맡은 임원이면 "내 반 | 전체" (admin.js) -->
+      <!-- 반·임원 선생님: 이름과 맡은 반. 두 반 이상이면 반 셀렉트, 담임을 맡은 임원이면 메뉴 아래에 "내 반 | 전체" (admin.js) -->
       <div class="att-admin__who" id="who" hidden><p id="who-name"></p></div>
 
       <nav class="att-tabs" id="tabs" aria-label="관리자 메뉴">
@@ -912,7 +912,8 @@
               <input class="att-checkbox__input" type="radio" name="teacher-role" value="exec">
               <span><strong>임원 선생님</strong><small>전체를 봐요</small></span>
             </label>
-            <label class="att-admin__role">
+            <!-- 이미 최고관리자인 선생님을 고칠 때만 보임. 새로 고를 수는 없음 -->
+            <label class="att-admin__role" hidden>
               <input class="att-checkbox__input" type="radio" name="teacher-role" value="admin">
               <span><strong>최고관리자</strong><small>모두 보고 바꿔요</small></span>
             </label>

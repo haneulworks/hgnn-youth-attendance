@@ -1084,7 +1084,7 @@ $worship-rays: (
   // 출석 통계 (A10, 2차 기능)
   // ---------------------------------------------------------
   // 고르기 버튼 묶음: 출석 통계 기간 (학년 거르기는 커스텀 셀렉트로 바꿈 2026-12-25)
-  // (고른 버튼은 JS 가 att-btn--primary + aria-pressed)
+  // (고른 버튼은 aria-pressed='true' → 연한 파랑, 모양은 att-btn--secondary)
   // 한 줄 유지, 넘치면 가로 스크롤 (사용자 결정 2026-12-24)
   // - 포커스 테두리(3px + 간격 3px)가 잘리지 않게 안쪽 여백 sp(2), 바깥은 같은 만큼 당겨 자리는 그대로
   //   (위 sp(5) = sp(3) + sp(2), 아래 여백 sp(2)는 스크롤바 자리로도 씀)
@@ -1272,18 +1272,55 @@ $worship-rays: (
     @include type(input, 700, 1.4);
   }
 
-  // 내 반 | 전체 (담임을 맡은 임원 선생님, 이름 줄 오른쪽)
+  // 내 반 | 전체 (담임을 맡은 임원 선생님, 메뉴 바로 아래). 반씩 넓게, 넓은 화면에서는 왼쪽에 적당한 폭
   &__scope {
-    display: flex;
-    flex: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: sp(2);
-    margin-left: auto; // 반 셀렉트가 함께 있어도 오른쪽으로 모음
+    margin-top: sp(5);
+    margin-bottom: -(sp(1));
+
+    @include from($bp-tablet) {
+      max-width: 36rem;
+    }
   }
 
-  // 학생·선생님 고르기 (메뉴 바로 아래). 버튼 묶음의 바깥 당김은 그대로
+  // 학생·선생님 고르기 (메뉴·"내 반 | 전체" 아래): 회색 틀 안에서 고른 쪽만 흰색
   &__kind {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: sp(5);
+    margin-bottom: -(sp(1));
+    padding: sp(1);
+    border-radius: $radius-md;
+    background: $border-default;
+
+    @include from($bp-tablet) {
+      max-width: 36rem;
+    }
+  }
+
+  &__scope + &__kind {
     margin-top: sp(4);
-    margin-bottom: -(sp(4));
+  }
+
+  &__kind-item {
+    min-height: $control-height-sm;
+    border-radius: $radius-sm;
+    color: $text-secondary;
+    @include type(body, 600, 1.2);
+    transition: background-color $duration-fast, color $duration-fast;
+    @include focus-ring(0);
+
+    &:hover {
+      color: $text-primary;
+    }
+
+    &[aria-pressed='true'] {
+      background: $bg-surface;
+      color: $text-link;
+      font-weight: 700;
+    }
   }
 
   // 우리 반 학생: 버튼 글자가 길어 휴대폰에서는 배지를 이름 아래 줄로
@@ -1379,10 +1416,6 @@ $worship-rays: (
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: sp(2);
-  }
-
-  &__roles {
-    grid-template-columns: minmax(0, 1fr); // 세 가지라 한 줄에 하나씩
   }
 
   &__checks {

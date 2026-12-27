@@ -72,6 +72,13 @@
         border-color: $text-secondary;
       }
     }
+
+    // 카드 안에서 고르는 버튼(기간·정렬)의 고른 상태: 연한 파랑. 진한 파랑은 큰 범위와 할 일 버튼에만
+    &[aria-pressed='true'] {
+      border-color: $border-focus;
+      background: $bg-info;
+      color: $text-link;
+    }
   }
 
   // 삭제·초기화 등 되돌리기 어려운 일
@@ -383,7 +390,27 @@ select.att-field__input {
   }
 }
 
-// time·date: 브라우저 아이콘은 그대로, 크기와 위치만 맞춤 (Chromium·Safari)
+// time·date: 달력·시계를 직접 그림 (안드로이드는 브라우저 아이콘이 화살표로 바뀜)
+// 브라우저 아이콘을 숨길 수 없는 Firefox 는 원래 모양 그대로 (아이콘이 두 개가 되지 않게)
+@supports selector(::-webkit-calendar-picker-indicator) {
+  .att-field__input:is([type='date'], [type='time']) {
+    appearance: none;
+    background-image: $field-date-icon;
+    background-repeat: no-repeat;
+    background-position: right $field-icon-inset center;
+    background-size: $field-icon-size;
+  }
+
+  .att-field__input[type='time'] {
+    background-image: $field-time-icon;
+  }
+
+  // PC: 브라우저 아이콘은 같은 자리에서 누르는 역할만
+  .att-field__input::-webkit-calendar-picker-indicator {
+    opacity: 0;
+  }
+}
+
 // 둘레 $field-icon-hit 만큼 누름 영역을 넓히고, 같은 만큼 음수 여백으로 위치는 유지
 .att-field__input::-webkit-calendar-picker-indicator {
   width: $field-icon-size;

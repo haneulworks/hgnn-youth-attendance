@@ -459,7 +459,7 @@
   // ---------------------------------------------------------
   // 권한에 맞춘 화면 (반 선생님이면 맡은 반만, 최고관리자용 조작은 숨김)
   // ---------------------------------------------------------
-  // 내 반 | 전체: 담임을 맡은 임원 선생님만. 메뉴 위 이름 줄에 있어 모든 메뉴에 이어짐
+  // 내 반 | 전체: 담임을 맡은 임원 선생님만. 메뉴 바로 아래에 있어 모든 메뉴에 이어짐
   const scopeBox = el('div', 'att-admin__scope');
   scopeBox.setAttribute('role', 'group');
   scopeBox.setAttribute('aria-label', '볼 범위 고르기');
@@ -485,12 +485,13 @@
     if (tab === 'stats') loadStats();
   }
 
-  const kindBox = el('div', 'att-admin__choices att-admin__kind');
+  // 메뉴(밑줄)·내 반|전체(진한 파랑)와 헷갈리지 않게 회색 틀 안에서 고른 쪽만 흰색
+  const kindBox = el('div', 'att-admin__kind');
   kindBox.setAttribute('role', 'group');
   kindBox.setAttribute('aria-label', '명단 고르기');
   [['s', '학생'], ['t', '선생님']].forEach(([value, label]) => {
     const btn = button(label, 'secondary', () => pickKind(value));
-    btn.classList.add('att-btn--sm');
+    btn.className = 'att-admin__kind-item';
     btn.dataset.kind = value;
     kindBox.appendChild(btn);
   });
@@ -516,7 +517,7 @@
     const place = isExec() ? '임원' : (many ? '' : me && me.classes.map((c) => c.name).join(''));
     $('who-name').textContent = t ? `${me.name} 선생님${place ? ` · ${place}` : ''}` : '';
     if (isExec() && me.classes.length) {
-      if (!scopeBox.isConnected) $('who').appendChild(scopeBox);
+      if (!scopeBox.isConnected) $('tabs').after(scopeBox);
       scopeBox.querySelectorAll('[data-scope]').forEach((btn) => {
         const picked = btn.dataset.scope === scope;
         btn.setAttribute('aria-pressed', String(picked));
@@ -562,12 +563,9 @@
       kindBox.remove();
       return;
     }
-    if (!kindBox.isConnected) $('tabs').after(kindBox);
+    if (!kindBox.isConnected) (scopeBox.isConnected ? scopeBox : $('tabs')).after(kindBox);
     kindBox.querySelectorAll('[data-kind]').forEach((btn) => {
-      const picked = btn.dataset.kind === kind;
-      btn.setAttribute('aria-pressed', String(picked));
-      btn.classList.toggle('att-btn--primary', picked);
-      btn.classList.toggle('att-btn--secondary', !picked);
+      btn.setAttribute('aria-pressed', String(btn.dataset.kind === kind));
     });
   }
 
@@ -2254,8 +2252,6 @@
     stats.periods.forEach((btn) => {
       const on = btn.dataset.period === statsPeriod;
       btn.setAttribute('aria-pressed', String(on));
-      btn.classList.toggle('att-btn--primary', on);
-      btn.classList.toggle('att-btn--secondary', !on);
     });
     stats.custom.hidden = statsPeriod !== 'custom';
   }
@@ -2504,8 +2500,6 @@
       }
       const on = btn.dataset.sort === sort;
       btn.setAttribute('aria-pressed', String(on));
-      btn.classList.toggle('att-btn--primary', on);
-      btn.classList.toggle('att-btn--secondary', !on);
     });
 
     const list = statsData && Array.isArray(statsData.students) ? [...statsData.students] : [];
@@ -3972,7 +3966,10 @@
     cls.teacherCaption.textContent = t
       ? '이름을 바꾸면 출석할 때도 새 이름을 입력해야 해요.'
       : '이 이름으로 출석하고 로그인해요.';
-    cls.roles.forEach((r) => { r.checked = r.value === (t ? t.role : 'teacher'); });
+    cls.roles.forEach((r) => {
+      r.checked = r.value === (t ? t.role : 'teacher');
+      if (r.value === 'admin') r.closest('label').hidden = !r.checked; // 최고관리자는 화면에서 새로 고를 수 없음
+    });
     cls.teacherTakes.checked = !t || t.takes_attendance !== false;
     syncTeacherRole();
     cls.teacherClasses.replaceChildren();
