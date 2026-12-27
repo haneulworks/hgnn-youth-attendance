@@ -1003,6 +1003,16 @@ select.att-field__input {
     }
   }
 
+  // 보조 글자가 아니라 읽어야 하는 내용일 때 (반 관리: 선생님, 맡은 반)
+  &__meta--lg {
+    color: $text-secondary;
+    font-size: fs(caption);
+
+    @include from($bp-pc) {
+      font-size: fs(body);
+    }
+  }
+
   // 오른쪽 버튼 묶음: 두 줄 전체 높이의 세로 가운데, 왼쪽 영역과 12px
   &__actions {
     display: flex;
@@ -1181,6 +1191,17 @@ select.att-field__input {
     @include from($bp-tablet) {
       justify-content: flex-start;
       gap: sp(1);
+    }
+  }
+
+  // 메뉴가 다섯 개일 때 (반 관리): 휴대폰에서 글자를 줄여 한 화면에 들어오게 함
+  &--dense .att-tabs__item {
+    padding: 0;
+    font-size: fs(caption);
+
+    @include from($bp-tablet) {
+      padding: 0 sp(4);
+      font-size: fs(body);
     }
   }
 

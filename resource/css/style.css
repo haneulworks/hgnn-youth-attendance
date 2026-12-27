@@ -994,6 +994,15 @@ select.att-field__input:disabled {
 tr > .att-table__meta {
   margin-top: 0.4rem;
 }
+.att-table__meta--lg {
+  color: #4a5563;
+  font-size: 1.4rem;
+}
+@media (min-width: 1024px) {
+  .att-table__meta--lg {
+    font-size: 1.7rem;
+  }
+}
 .att-table__actions {
   display: flex;
   flex-wrap: wrap;
@@ -1145,6 +1154,16 @@ tr > .att-table__actions {
   .att-tabs__list {
     justify-content: flex-start;
     gap: 0.4rem;
+  }
+}
+.att-tabs--dense .att-tabs__item {
+  padding: 0;
+  font-size: 1.4rem;
+}
+@media (min-width: 768px) {
+  .att-tabs--dense .att-tabs__item {
+    padding: 0 1.6rem;
+    font-size: 1.7rem;
   }
 }
 .att-tabs__item {
@@ -2793,6 +2812,152 @@ tr > .att-table__actions {
 .att-admin__name-badge {
   margin-left: 0.8rem;
   vertical-align: middle;
+}
+.att-admin__who {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.2rem;
+  min-height: 5rem;
+  margin-bottom: 0.8rem;
+  font-size: 1.8rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.att-admin__kind {
+  margin-top: 1.6rem;
+  margin-bottom: -1.6rem;
+}
+.att-admin__table--badge-below tr {
+  grid-template-columns: minmax(0, 1fr) 0 auto;
+}
+.att-admin__table--badge-below tr > td:has(> .att-admin__badges) {
+  grid-area: meta;
+  margin-top: 0.4rem;
+}
+.att-admin__pick-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem 1.2rem;
+  padding: 0 0.4rem 1.2rem;
+  border-bottom: 1px solid #e1e6eb;
+}
+.att-admin__pick-bar > .att-checkbox {
+  margin-top: 0;
+}
+.att-admin__pick-list {
+  max-height: 32rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.att-admin__pick-list > li + li {
+  border-top: 1px solid #e1e6eb;
+}
+.att-admin__pick {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  min-height: 4.8rem;
+  padding: 0 0.4rem;
+  cursor: pointer;
+}
+.att-admin__pick-name {
+  min-width: 0;
+  font-size: 1.7rem;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.att-admin__pick-grade {
+  margin-right: 0.8rem;
+  color: #4a5563;
+  font-weight: 400;
+}
+.att-admin__pick-note {
+  flex: none;
+  margin-left: auto;
+  color: #6b7684;
+  font-size: 1.4rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.att-admin__pick-note.is-changed {
+  color: #2457c5;
+  font-weight: 600;
+}
+.att-admin__pick-sum {
+  font-size: 1.7rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+@media (min-width: 768px) {
+  .att-admin__pick-sum {
+    align-self: center;
+    margin-right: auto;
+  }
+}
+.att-admin__set {
+  margin-top: 2rem;
+}
+.att-admin__set > .att-field__caption {
+  margin-top: 0;
+}
+.att-admin__roles, .att-admin__checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+.att-admin__checks {
+  margin-top: 0.8rem;
+}
+.att-admin__checks > .att-checkbox {
+  min-width: 0;
+}
+.att-admin__checks > .att-field__caption {
+  grid-column: 1/-1;
+  margin-top: 0;
+}
+.att-admin__role {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 1.2rem;
+  border: 1px solid #a7b0bb;
+  border-radius: 1.2rem;
+  cursor: pointer;
+}
+.att-admin__role:has(:checked) {
+  border-color: #2457c5;
+  background: #ecf1fb;
+}
+.att-admin__role strong,
+.att-admin__role small {
+  display: block;
+}
+.att-admin__role strong {
+  font-size: 1.7rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.att-admin__role small {
+  color: #4a5563;
+  font-size: 1.3rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.att-admin__temp-pin {
+  padding: 2rem 1.6rem;
+  border-radius: 1.2rem;
+  background: #ecf1fb;
+  text-align: center;
+  font-size: 3.2rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  user-select: all;
 }
 
 .att-admin__stats-note {

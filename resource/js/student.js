@@ -165,7 +165,8 @@
   // must_change_pin 이 true 면 아직 출석이 저장되지 않음 → 비밀번호 변경 화면만 (건너뛰기 없음)
   function onCheckedIn(res) {
     ticket = null;
-    studentName = typeof res.name === 'string' ? res.name : '';
+    // 선생님이면 이름 뒤에 "선생님" (학생과 같은 화면, 사용자 결정 2026-12-27)
+    studentName = typeof res.name === 'string' ? `${res.name}${res.teacher ? ' 선생님' : ''}` : '';
     if (res.must_change_pin) {
       pinTicket = res.pin_ticket;
       openPin();
