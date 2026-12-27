@@ -30,7 +30,7 @@ supabase/attendance.sql DB
 - `config.js`에 출석 프로젝트의 `SUPABASE_URL`과 publishable 키를 둔다. secret, service_role 키는 넣지 않는다.
 - 순수 JavaScript로 작성한다.
 - SCSS는 `@use`와 `@forward`를 파일 상단에 쓰고, 변수와 믹스인은 `_index.scss`로 모은다. 클래스는 BEM으로 작성한다. 예: `att-card__title`
-- 관리자 로그인은 supabase-js 이메일 로그인을 사용한다. 계정은 출석 프로젝트에 따로 만든다(주보 계정과 별개).
+- 관리 화면 로그인은 이름 + 비밀번호(`att_staff_login`)를 쓴다(사용자 결정 2026-12-27, DB 적용 전). 새 방식이 확인될 때까지 supabase-js 이메일 로그인도 같은 칸에서 받는다. 계정은 출석 프로젝트에 따로 만든다(주보 계정과 별개).
 - 모든 페이지에 `<meta name="robots" content="noindex, nofollow">`를 넣는다.
 - QR 그리기는 `qrcode-generator` 같은 브라우저용 라이브러리를 버전을 고정해 사용한다. 외부 QR 생성 서비스에 주소를 보내지 않는다.
 - GitHub Pages의 하위 경로에서 열리므로 파일 경로는 `/`로 시작하지 않는 상대 경로로 쓴다.
@@ -115,6 +115,10 @@ supabase/attendance.sql DB
 | 학생 관리 | `att_admin_students()`, `att_admin_add_student(p_name, p_confirmed, p_group, p_rank_name_public)`, `att_admin_update_student(p_id, p_name, p_group, p_rank_name_public, p_is_active)`, `att_admin_reset_pin(p_id)`, `att_admin_delete_student(p_id)` |
 | 그룹 (2차) | `att_admin_groups()`, `att_admin_save_group(p_id, p_name, p_sort_order)`, `att_admin_delete_group(p_id)`, `att_admin_move_students(p_students, p_group)`, `att_admin_promote_grades()` (학년 올리기, `{deleted, moved}` 반환) |
 | 출석 통계 (2차) | `att_admin_stats(p_from, p_to, p_group)`, `att_admin_student_detail(p_id)` |
+| 선생님 로그인 | `att_staff_login`, `att_staff_change_pin`, `att_staff_logout`, `att_staff_me`. 로그인하면 받은 값(12시간)을 요청 헤더 `x-att-staff`로 보낸다. 이메일 세션이 있으면 그것이 우선 |
+| 반 관리 | `att_admin_classes`, `att_admin_save_class`, `att_admin_delete_class`(학생이 없을 때만), `att_admin_assign_class` |
+| 선생님 관리 | `att_admin_teachers`, `att_admin_save_teacher`, `att_admin_release_teacher`, `att_admin_reset_teacher_pin`, `att_admin_delete_teacher` |
+| 선생님 출석 | `att_admin_set_teacher_record`, `att_admin_teacher_stats`, `att_admin_teacher_detail` |
 | 출석 설정 | `att_admin_save_settings(p)`, `att_admin_save_special_day(p_date, p_is_rest, p_open, p_close)`, `att_admin_delete_special_day(p_date)`, `att_admin_connect_tablet()`, `att_admin_backup_qr(p_renew)` |
 
 - 등록과 초기화를 하면 비밀번호가 공통 초기 비밀번호로 정해진다. 학생 관리 화면의 초기 비밀번호 카드(`initial_pin`)에서 확인하고 바꾼다. 값이 없으면 등록할 수 없다.
@@ -139,8 +143,18 @@ supabase/attendance.sql DB
 | `feature_admin_stats` | 꺼짐 | 관리자 메뉴의 출석 통계와 학생 상세. 출결은 연도별로 관리한다: 매년 1월 1일부터 출석 횟수를 0에서 다시 센다(사용자 확인), 지난 해 기록은 지우지 않고 남겨 둔다(고3 학년 올리기 삭제는 예외). 학생 화면 기간(이번 달·반기·올해)은 모두 그해 안에서만 센다(사용자 결정 2026-12-24). 관리자 출석 통계 기간 버튼 순서는 올해(기본) · 반기 · 이번 달 · 기간 설정(사용자 결정 2026-12-25) |
 | `feature_special_days` | 꺼짐 | 출석 설정의 예외 날짜 카드(평일 출석일 추가, 쉬는 주일). 평소에는 쓰지 않고 테스트·행사 때만 켠다. 꺼도 이미 저장한 예외 날짜는 서버에서 그대로 동작한다. 화면에는 오늘 이후 예외 날짜만 보인다(사용자 결정 2026-12-24) |
 | `feature_groups` | 꺼짐 | 그룹 관리와 그룹별 보기. 출석 설정 화면의 스위치 이름은 "학년"(사용자 확정 2026-12-25). 그룹은 학년으로 쓴다: 중1, 중2, 중3, 고1, 고2, 고3(이 순서). 6개는 SQL이 만들어 두고 화면에서 이름 변경·추가·삭제는 하지 않는다. 켜면 학생 관리(등록·수정 때 학년 고르기, 명단에 학년, 학년별 거르기), 오늘의 출석(명단에 학년, 학년별 거르기), 출석 통계(학생별 기록 표 첫 열에 학년, 학년 고르기)에 학년이 나온다. 학년 없는 학생도 허용("학년 없음"). 학년은 관리자 화면에서만 보인다. 학생·태블릿 화면(index.html, status.html, qr.html)과 학생용 함수 응답에는 학년이나 그룹이 드러나지 않게 한다(학생 순위도 학년 구분 없이 전체 기준, 사용자 결정 2026-12-25). 학년 올리기(12월 마지막 예배 뒤 관리자가 직접 실행): 버튼은 학생 관리 화면 아래 카드. 고3 학생은 청년부로 가므로 쉬는 중인 학생까지 출석 기록과 함께 DB에서 삭제하고, 나머지는 한 학년씩 올린다. 실행 전에 삭제할 고3 이름과 학년별 인원을 보여 주고 다시 확인한다(사용자 결정 2026-12-24) |
+| `feature_classes` | 꺼짐 | 출석 설정의 "반 선생님". 켜면 선생님 로그인·선생님 출석·학생/선생님 나눠 보기. "반 관리" 메뉴는 꺼져 있어도 최고관리자에게 보인다(미리 등록하려고) |
 
 꺼진 메뉴는 CSS로 가리지 말고 화면에 만들지 않는다. 학생용 현황과 순위는 서버에서도 막혀 있다.
+
+### 반과 선생님 규칙 (사용자 결정 2026-12-27)
+
+- 반은 학년과 별개다. 이름 수정 가능, 학생이 없을 때만 삭제, 삭제해도 출석 기록은 남는다. 명단의 이름 앞에는 "반"을 뺀다("중2 김믿음"). 한 반만 맡은 선생님에게는 이름만 보인다.
+- 선생님은 한 반에 여러 명, 한 명이 여러 반, 맡은 반 없이도 등록할 수 있다. 그만두면 "배정 해제"(바로 로그아웃, 기록은 남음).
+- 선생님도 학생과 같은 QR·같은 화면에서 이름과 비밀번호로 출석한다. 관리 화면도 같은 계정이다. 최고관리자는 출석 대상이 아니다. 선생님 통계는 학생과 따로, 마감은 한 번에 함께 한다.
+- 반 선생님: 맡은 반 명단·통계·인쇄, 출석 처리·취소(오늘 예배만), 비밀번호 초기화, QR 띄우기. 학생 등록·수정·삭제, 학년 올리기, 출석 설정, 반 배정, 마감, 다른 선생님 출석은 최고관리자만.
+- 학생과 선생님을 통틀어 같은 이름은 안 된다. 나중에 온 사람 이름 뒤에 B를 붙인다. 이름 수정은 최고관리자만.
+- 처음 비밀번호는 선생님마다 다른 임시 비밀번호(한 번만 보임). 학년을 올리면 반 배정은 비운다. 최고관리자는 항상 한 명 이상.
 
 ## 6. 작업 순서
 
