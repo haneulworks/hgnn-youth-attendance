@@ -2460,6 +2460,9 @@ tr > .att-table__actions {
 .att-admin__tools:empty {
   display: none;
 }
+.att-admin__rest {
+  margin-top: 2rem;
+}
 .att-admin__backup {
   margin-top: 2rem;
   padding-top: 2rem;

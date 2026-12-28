@@ -717,6 +717,30 @@
     return !res.session_id || res.state === 'none' || res.state === 'rest';
   }
 
+  // ---------- 예배 없는 날: 다음 예배 안내 ----------
+  function addDays(iso, days) {
+    return new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+  }
+
+  // 'YYYY-MM-DD' → '1월 3일 일요일'
+  function longDate(iso) {
+    return new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', month: 'long', day: 'numeric', weekday: 'long' })
+      .format(new Date(`${iso}T00:00:00Z`));
+  }
+
+  // date 다음에 오는 첫 예배 날짜. 예외 날짜(쉬는 날·따로 정한 날)는 최고관리자 설정에만 있음
+  function nextService(date) {
+    const weekday = settings ? Number(settings.service_weekday) : NaN;
+    if (!(weekday >= 0 && weekday <= 6)) return '';
+    const special = new Map((Array.isArray(settings.special_days) ? settings.special_days : []).map((s) => [s.date, s]));
+    for (let i = 1; i <= 60; i += 1) {
+      const d = addDays(date, i);
+      const s = special.get(d);
+      if (s ? !s.is_rest : new Date(`${d}T00:00:00Z`).getUTCDay() === weekday) return d;
+    }
+    return '';
+  }
+
   const todayReset = $('btn-today-reset');
   const todayReload = $('btn-today-reload');
   const todayStamp = $('today-stamp');
@@ -873,9 +897,12 @@
     $('today-time').hidden = !time;
 
     const empty = noSession(t);
-    $('today-empty').hidden = !empty;
+    $('today-rest').hidden = !empty;
     $('today-empty').textContent = empty
       ? (isToday ? '오늘은 출석이 없는 날이에요.' : '이날은 출석이 없는 날이에요.') : '';
+    const next = empty && isToday ? nextService(t.date) : '';
+    $('today-next').hidden = !next;
+    $('today-next').textContent = next ? `다음 예배는 ${longDate(next)}이에요.` : '';
     $('today-body').hidden = empty;
     $('today-list-card').hidden = empty;
     $('today-tools').replaceChildren();

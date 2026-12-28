@@ -779,6 +779,11 @@ $worship-rays: (
     }
   }
 
+  // 예배 없는 날 안내 (오늘이면 다음 예배 날짜도)
+  &__rest {
+    margin-top: sp(5);
+  }
+
   // 오늘 예비 QR 사용 박스 (버튼 배치는 공통 .att-switch--with-action)
   &__backup {
     margin-top: sp(5);

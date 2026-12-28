@@ -178,7 +178,11 @@
             </div>
           </div>
 
-          <p class="att-admin__empty" id="today-empty" hidden></p>
+          <!-- 예배 없는 날: 오늘이면 다음 예배 날짜도 (admin.js) -->
+          <div class="att-admin__rest" id="today-rest" hidden>
+            <p id="today-empty"></p>
+            <p id="today-next" hidden></p>
+          </div>
 
           <div id="today-body" hidden>
             <dl class="att-stats att-admin__stats">
