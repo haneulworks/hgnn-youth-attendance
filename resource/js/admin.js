@@ -671,15 +671,17 @@
 
   document.querySelectorAll('dialog').forEach(wireDialog);
 
-  // 묻고 확인하면 true. opts.check 가 있으면 체크박스를 보이고, 고른 값은 confirmChecked() 로 읽음
+  // 묻고 확인하면 true. opts.notice 면 "취소" 없이 알리기만 함 (바깥을 눌러도 닫지 않음). opts.check 가 있으면 체크박스를 보이고, 고른 값은 confirmChecked() 로 읽음
   const dialogConfirm = $('dialog-confirm');
   function confirmDialog(opts) {
     $('confirm-title').textContent = opts.title;
-    $('confirm-desc').textContent = opts.desc || '';
+    // 줄을 나누려면 \n
+    $('confirm-desc').replaceChildren(...String(opts.desc || '').split('\n').flatMap((t, i) => (i ? [el('br'), t] : [t])));
     $('confirm-desc').hidden = !opts.desc;
     const ok = $('confirm-ok');
     ok.textContent = opts.ok;
     ok.className = `att-btn ${opts.danger ? 'att-btn--danger' : 'att-btn--primary'}`;
+    $('confirm-cancel').hidden = !!opts.notice;
     $('confirm-check').checked = false;
     $('confirm-check-label').textContent = opts.check || '';
     $('confirm-check-box').hidden = !opts.check;
@@ -687,6 +689,10 @@
     return new Promise((resolve) => {
       dialogConfirm.addEventListener('close', () => resolve(dialogConfirm.returnValue === 'confirm'), { once: true });
       openDialog(dialogConfirm, opts.opener);
+      if (opts.notice) {
+        typedDialogs.add(dialogConfirm);
+        ok.focus();
+      }
     });
   }
 
@@ -3562,14 +3568,28 @@
   promoteOk.addEventListener('click', () => {
     if (isBusy(promoteOk)) return;
     withBusy(promoteOk, '올리고 있어요', async () => {
+      const hadClass = students.some((s) => s.class_id);
       const res = await call('att_admin_promote_grades');
       if (!res.ok) {
-        if (!res.auth) setError(promoteError, res.message, []);
+        if (res.auth) return;
+        const lost = res.message === NETWORK_TEXT;
+        setError(promoteError, lost
+          ? '연결이 끊겨 결과를 확인하지 못했어요. 이 창을 닫고 새로고침한 뒤, 학년이 올라갔는지 먼저 확인해 주세요.' : res.message, []);
+        if (lost) promoteOk.disabled = true; // 서버에서는 끝났을 수 있어 바로 다시 누르지 못하게
+        promoteDialog.scrollTop = 0;
         return;
       }
       const d = res.data && typeof res.data === 'object' ? res.data : {};
       promoteDialog.close();
-      setMsg(studentsMsg, `고3 ${Number(d.deleted) || 0}명을 지우고 ${Number(d.moved) || 0}명의 학년을 올렸어요.`);
+      // 버튼이 화면 맨 아래라 위쪽 알림은 안 보임. 두 번 누르지 않게 창으로 알림
+      confirmDialog({
+        title: '학년을 올렸어요',
+        desc: `고3 ${Number(d.deleted) || 0}명을 지우고 ${Number(d.moved) || 0}명의 학년을 올렸어요.\n다시 누르지 마세요.${
+          hadClass ? '\n이제 반 관리에서 학생을 다시 배정해 주세요.' : ''}`,
+        ok: '확인',
+        notice: true,
+        opener: promoteBtn,
+      });
       await loadStudents();
       loadGroups();
     });
